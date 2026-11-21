@@ -16,11 +16,11 @@ These steps are for Windows, starting from a freshly downloaded (cloned) copy of
 > (for example `C:\Projects\ergonomic-posture-monitoring-system`).
 > Some libraries fail to load files from folders with non-English names.
 
-1. **Install Python 3.10** (other versions are not supported by the libraries we use).
+1. **Install Python 3.14** from python.org (the project is tested on 3.14).
 
 2. **Create and activate a virtual environment** in the project folder:
    ```
-   py -3.10 -m venv .venv
+   py -3.14 -m venv .venv
    .venv\Scripts\activate
    ```
 

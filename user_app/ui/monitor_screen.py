@@ -10,16 +10,21 @@ Run this screen alone (from the project root):
 """
 
 import sys
+import time
 from PyQt5.QtGui import QImage, QPainter, QPainterPath, QPixmap
 from PyQt5.QtCore import QRectF, QSettings, QSize, Qt, pyqtSignal
 from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget, QComboBox,
                              QStyledItemDelegate,)
 
 from user_app.services.camera_service import CameraService, list_cameras
+from shared.pose import draw_skeleton
+from shared import target_pose
+from shared.setup_checks import check
 from user_app.ui import styles
 from user_app.ui.widgets.glow_background import GlowBackground
 
 ICONS = {"ok": "✓", "fail": "!", "wait": "…"}
+HOLD_SECONDS = 2   # all checks must stay OK this long before Start unlocks
 CAMERA_ERRORS = {
     "not_found": "No camera found",
     "busy": "Camera is used by another app",
@@ -69,6 +74,8 @@ class MonitorScreen(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.camera = None
         self.settings = QSettings("ErgoMon", "UserApp")
+        self.target = target_pose.load()   # outline = visual guide only, no check uses it
+        self.all_ok_since = None           # when all checks became OK (for "Hold still")
         self._build_ui()
 
     # ------------------------------------------------------------ layout
@@ -140,8 +147,13 @@ class MonitorScreen(QWidget):
         """Lock the camera choice while monitoring runs."""
         self.camera_list.setEnabled(not running)
 
-    def show_frame(self, frame):
+    def show_frame(self, frame, points):
+        if self.target:
+            target_pose.draw_outline(frame, self.target)
+        if points:
+            draw_skeleton(frame, points)
         h, w, _ = frame.shape
+        self.update_checks(points, w, h)
         image = QImage(frame.data, w, h, 3 * w, QImage.Format_BGR888)
         pixmap = QPixmap.fromImage(image).scaled(self.video.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         rounded = QPixmap(pixmap.size())
@@ -182,11 +194,39 @@ class MonitorScreen(QWidget):
             self.camera.stop()
             self.camera = None
         self.video.setText("Camera off")
+        self.reset_checks()
 
     def show_camera_error(self, error):
         self.video.setText(CAMERA_ERRORS[error])
         self.rows["camera"].set_state("fail", CAMERA_ERRORS[error])
         self.retry_button.show()
+        self.reset_checks()
+
+    def update_checks(self, points, w, h):
+        """Updates the checklist from the body points; Start unlocks after all checks stay OK for HOLD_SECONDS."""
+        results = check(points, self.target, w, h)
+        for name, (ok, text) in results.items():
+            self.rows[name].set_state("ok" if ok else "fail", text)
+        all_ok = all(ok for ok, _ in results.values())
+        if not all_ok:
+            self.all_ok_since = None
+        elif self.all_ok_since is None:
+            self.all_ok_since = time.time()
+        ready = self.all_ok_since is not None and time.time() - self.all_ok_since >= HOLD_SECONDS
+        if ready:
+            self.rows["hold"].set_state("ok", "Ready")
+        elif all_ok:
+            self.rows["hold"].set_state("wait", "Hold still…")
+        else:
+            self.rows["hold"].set_state("wait", "Waiting for the other checks")
+        self.start_button.setEnabled(ready)
+
+    def reset_checks(self):
+        """Back to waiting (camera stopped or failed): Start is locked again."""
+        self.all_ok_since = None
+        self.start_button.setEnabled(False)
+        for name in ("side", "body", "distance", "hold"):
+            self.rows[name].set_state("wait", "Waiting for the camera")
 
     def _build_checklist_panel(self):
         panel = QFrame(objectName="GlassPanel")
@@ -201,12 +241,13 @@ class MonitorScreen(QWidget):
 
         self.rows = {
             "camera": CheckRow("Camera connected"),
-            "side": CheckRow("Side view detected"),
-            "distance": CheckRow("Distance 1.5–2 m"),
+            "side": CheckRow("Side view"),
             "body": CheckRow("Ear, shoulder, hip, knee visible"),
+            "distance": CheckRow("Right distance"),
+            "hold": CheckRow("Hold still"),
         }
         for row in self.rows.values():
-            row.set_state("wait", "Not implemented yet")
+            row.set_state("wait", "Waiting for the camera")
             layout.addWidget(row)
             layout.addSpacing(16)
 
@@ -214,6 +255,7 @@ class MonitorScreen(QWidget):
         self.start_button = QPushButton("Start Monitoring", objectName="PrimaryButton")
         self.start_button.setCursor(Qt.PointingHandCursor)
         self.start_button.clicked.connect(self.start_requested.emit)
+        self.start_button.setEnabled(False)   # unlocked by update_checks
         layout.addWidget(self.start_button)
 
         # shown only in guest mode (see set_guest)

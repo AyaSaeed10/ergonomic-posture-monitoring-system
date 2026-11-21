@@ -1,10 +1,10 @@
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from shared.camera import Camera, list_cameras
-
+from shared.pose import Pose
 
 class CameraService(QThread):
-    frame_ready = pyqtSignal(object)   # sends each new frame to the screen
+    frame_ready = pyqtSignal(object, object)   # sends each new frame and its body points (None = no person)
     error = pyqtSignal(str)            # "not_found", "busy" or "disconnected"
     opened = pyqtSignal()              # the camera opened and works
     
@@ -19,12 +19,13 @@ class CameraService(QThread):
             self.error.emit(camera.error)
             return
         self.opened.emit()
+        pose = Pose()
         while self.running:
             frame = camera.read()
             if frame is None:
                 self.error.emit("disconnected")
                 break
-            self.frame_ready.emit(frame)
+            self.frame_ready.emit(frame, pose.detect(frame))
         camera.release()
 
     def stop(self):
@@ -38,8 +39,8 @@ if __name__ == "__main__":
 
     app = QCoreApplication(sys.argv)
     service = CameraService(0)
-    service.frame_ready.connect(lambda frame: print(frame.shape))
+    service.frame_ready.connect(lambda frame, points: print(frame.shape, "person" if points else "no person"))
     service.error.connect(print)
     service.start()
-    QTimer.singleShot(3000, lambda: (service.stop(), app.quit()))
+    QTimer.singleShot(8000, lambda: (service.stop(), app.quit()))
     app.exec_()
