@@ -130,7 +130,10 @@ class MonitorScreen(QWidget):
         self.video = QLabel("Starting camera…", objectName="CameraPlaceholder", alignment=Qt.AlignCenter)
         self.video.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         layout.addWidget(self.video, 1)
-        self.retry_button = QPushButton("Retry", objectName="SecondaryButton")
+        self.retry_button = QPushButton("  Reconnect camera", objectName="SecondaryButton")
+        self.retry_button.setIconSize(QSize(16, 16))                
+        self._update_retry_icon()                                   
+        styles.theme.changed.connect(self._update_retry_icon)
         self.retry_button.setCursor(Qt.PointingHandCursor)
         self.retry_button.clicked.connect(lambda: self.start_camera())
         self.retry_button.hide()
@@ -142,6 +145,10 @@ class MonitorScreen(QWidget):
         icon = styles.load_icon("video", styles.theme.colors["MUTED"], 16)
         for i in range(self.camera_list.count()):
             self.camera_list.setItemIcon(i, icon)
+
+    def _update_retry_icon(self, _theme_name=None):
+     """Refresh icon on the Reconnect button, in the theme's text color."""
+     self.retry_button.setIcon(styles.load_icon("refresh-cw", styles.theme.colors["LINK"], 16))
 
     def set_monitoring(self, running):
         """Lock the camera choice while monitoring runs."""

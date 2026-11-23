@@ -54,7 +54,7 @@ def set_display_name(id_token, name):
 def send_verification_email(id_token):
     """Ask Firebase to send the 'verify your email' message to the user."""
     data = {"requestType": "VERIFY_EMAIL", "idToken": id_token}
-    headers = {"X-Firebase-Locale": "he"}    # email language: "he" = Hebrew, "en" = English
+    headers = {"X-Firebase-Locale": "en"}    # email language: "he" = Hebrew, "en" = English
     response = requests.post(SEND_EMAIL_URL, json=data, headers=headers)
     result = response.json()
     if not response.ok:
@@ -63,7 +63,7 @@ def send_verification_email(id_token):
 def send_password_reset_email(email):
     """Ask Firebase to send a 'reset your password' link to this email."""
     data = {"requestType": "PASSWORD_RESET", "email": email}
-    headers = {"X-Firebase-Locale": "he"}    # email language: "he" = Hebrew, "en" = English
+    headers = {"X-Firebase-Locale": "en"}    # email language: "he" = Hebrew, "en" = English
     response = requests.post(SEND_EMAIL_URL, json=data, headers=headers)
     result = response.json()
     if not response.ok:

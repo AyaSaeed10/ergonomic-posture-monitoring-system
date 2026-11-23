@@ -60,8 +60,12 @@ class RegisterWorker(QThread):
             # Step 1: create the account (or reuse an unverified one - see below)
             user = self._create_or_reuse_account()
             try:
-                # Step 2: keep the name in Authentication until the email is verified
-                full_name = f"{self.first_name} {self.last_name}".strip()
+            # Step 2: keep the name in Authentication until the email is verified
+            # spaces INSIDE each name become no-break spaces (they look the same),
+            # so the ONE normal space shows where the first name ends (see LoginWorker)
+                first = self.first_name.replace(" ", "\u00a0")
+                last = self.last_name.replace(" ", "\u00a0")
+                full_name = f"{first} {last}".strip()
                 set_display_name(user["idToken"], full_name)
                 # Step 3: Firebase sends the verification email
                 send_verification_email(user["idToken"])

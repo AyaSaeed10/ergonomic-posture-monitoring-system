@@ -63,7 +63,9 @@ class LoginWorker(QThread):
             if not profile:
                 # displayName was saved at registration as "First Last"
                 full_name = result.get("displayName", "")
-                first_name, _, last_name = full_name.partition(" ")
+                first_name, _, last_name = full_name.partition(" ")      # split at the ONE normal space
+                first_name = first_name.replace("\u00a0", " ")           # back to normal spaces
+                last_name = last_name.replace("\u00a0", " ")
                 create_user_profile(uid, token, first_name, last_name, result["email"])
                 profile = {"first_name": first_name, "last_name": last_name}
 

@@ -1,8 +1,8 @@
 """
 Sidebar - floating glass icon bar on the left of the app (after login).
 
-Top: logo + one icon per page (tooltip on hover, the active page is highlighted).
-     If the user has a profile photo, it is shown instead of the Profile icon.
+Top: the Profile button (the user's photo, or the Profile icon if there is no photo),
+     then one icon per page (tooltip on hover, the active page is highlighted).
 Bottom: theme switch (sun / moon) and Log out.
 Pages that are not built yet show "coming soon" in their tooltip and do nothing.
 
@@ -11,26 +11,24 @@ others stay visible but dimmed ("locked"); clicking one shows "Create an account
 to use this". The Log out button becomes "Sign in" (back to the Login screen).
 """
 
-import base64
-
 from PyQt5.QtCore import QPoint, QSize, Qt, pyqtSignal
-from PyQt5.QtGui import QIcon, QImage
-from PyQt5.QtWidgets import QFrame, QLabel, QPushButton, QToolTip, QVBoxLayout
+from PyQt5.QtGui import QIcon
+from PyQt5.QtWidgets import QFrame, QPushButton, QToolTip, QVBoxLayout
 
 from user_app.ui import styles
-from user_app.ui.profile_screen import round_pixmap
+from user_app.ui.widgets.photo import round_photo
 
 # (page name, Lucide icon file, tooltip, is the page built yet?)
+PROFILE = ("profile", "user", "Profile", True)     # at the top of the sidebar
 PAGES = [
     ("monitor", "video", "Monitor", True),
     ("dashboard", "layout-dashboard", "Dashboard", False),
-    ("profile", "user", "Profile", True),
     ("settings", "settings", "Settings", False),
     ("help", "circle-question-mark", "Help", True),
 ]
 GUEST_PAGES = {"monitor", "help"}   # the only pages a guest can open (main.py checks this too)
 
-PHOTO_SIZE = 30                     # the user's photo on the Profile button (the icons are 22)
+PHOTO_ICON_SIZE = 30                # the user's photo on the Profile button (the icons are 22)
 
 
 class Sidebar(QFrame):
@@ -48,15 +46,13 @@ class Sidebar(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 18, 14, 18)
         layout.setSpacing(8)
-        logo = QLabel("EM", objectName="SidebarLogo", alignment=Qt.AlignCenter)
-        logo.setFixedSize(40, 40)
-        layout.addWidget(logo, 0, Qt.AlignHCenter)
-        layout.addSpacing(22)
 
-        for name, icon, label, ready in PAGES:
+        for name, icon, label, ready in [PROFILE] + PAGES:
             button = self._add_button(layout, "")
             button.clicked.connect(lambda _, n=name: self._on_page_clicked(n))
             self.buttons[name] = (button, icon, label, ready)
+            if name == "profile":
+                layout.addSpacing(22)   # gap between the Profile (top) and the pages
 
         layout.addStretch()
         self.theme_button = self._add_button(layout, "")
@@ -117,10 +113,8 @@ class Sidebar(QFrame):
             button.style().unpolish(button)
             button.style().polish(button)
             if name == "profile" and self.photo and not self.guest:     # the photo instead of the icon
-                image = QImage()
-                image.loadFromData(base64.b64decode(self.photo))
-                button.setIconSize(QSize(PHOTO_SIZE, PHOTO_SIZE))
-                button.setIcon(QIcon(round_pixmap(image, PHOTO_SIZE, button.devicePixelRatioF())))
+                button.setIconSize(QSize(PHOTO_ICON_SIZE, PHOTO_ICON_SIZE))
+                button.setIcon(QIcon(round_photo(self.photo, PHOTO_ICON_SIZE, button.devicePixelRatioF())))
             else:
                 button.setIconSize(QSize(22, 22))
                 button.setIcon(styles.load_icon(icon, color))
