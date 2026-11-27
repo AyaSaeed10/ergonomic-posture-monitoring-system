@@ -4,6 +4,7 @@ Monitor screen - FRONTEND (home screen after login).
 Ready state: live camera (with a camera dropdown) on the left and the setup
 checklist on the right, with the Start Monitoring button.
 "Camera connected" shows the real camera state; the other checks come in Stage 3.
+The "Exercises" button (top right, always there) opens the exercises.
 
 Run this screen alone (from the project root):
     python -m user_app.ui.monitor_screen
@@ -66,7 +67,8 @@ class CheckRow(QWidget):
 # The screen
 # =====================================================================
 class MonitorScreen(QWidget):
-    start_requested = pyqtSignal()   # sent when "Start Monitoring" is clicked
+    start_requested = pyqtSignal()       # sent when "Start Monitoring" is clicked
+    exercises_requested = pyqtSignal()   # the "Exercises" button (always there)
 
     def __init__(self):
         super().__init__()
@@ -83,6 +85,19 @@ class MonitorScreen(QWidget):
         # greeting header, directly on the background (text set by set_greeting)
         self.greeting = QLabel("Hello", objectName="Title")
 
+        # "Exercises" on the right of the greeting
+        self.exercises_button = QPushButton("  Exercises", objectName="SecondaryButton")
+        self.exercises_button.setCursor(Qt.PointingHandCursor)
+        self.exercises_button.setIconSize(QSize(18, 18))
+        self.exercises_button.setFixedWidth(170)
+        self.exercises_button.clicked.connect(self.exercises_requested.emit)
+        self._update_exercises_icon()
+        styles.theme.changed.connect(self._update_exercises_icon)
+        header = QHBoxLayout()
+        header.addWidget(self.greeting)
+        header.addStretch()
+        header.addWidget(self.exercises_button)
+
         panels = QHBoxLayout()
         panels.setSpacing(20)
         panels.addWidget(self._build_camera_card(), 1)
@@ -91,13 +106,17 @@ class MonitorScreen(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
-        root.addWidget(self.greeting)
+        root.addLayout(header)
         root.addLayout(panels, 1)
 
     def set_greeting(self, first_name):
         """ "Hello, {first_name}" - or just "Hello" for a guest / an account without a first name.
         Gets first_name from the session (never a word taken from a full name)."""
         self.greeting.setText(f"Hello, {first_name}" if first_name else "Hello")
+
+    def _update_exercises_icon(self, _theme_name=None):
+        """Dumbbell icon on the Exercises button, in the button's text color."""
+        self.exercises_button.setIcon(styles.load_icon("dumbbell", styles.theme.colors["LINK"], 18))
 
     def _build_camera_card(self):
         card = QFrame(objectName="GlassPanel")
@@ -131,8 +150,8 @@ class MonitorScreen(QWidget):
         self.video.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         layout.addWidget(self.video, 1)
         self.retry_button = QPushButton("  Reconnect camera", objectName="SecondaryButton")
-        self.retry_button.setIconSize(QSize(16, 16))                
-        self._update_retry_icon()                                   
+        self.retry_button.setIconSize(QSize(16, 16))
+        self._update_retry_icon()
         styles.theme.changed.connect(self._update_retry_icon)
         self.retry_button.setCursor(Qt.PointingHandCursor)
         self.retry_button.clicked.connect(lambda: self.start_camera())
@@ -147,8 +166,8 @@ class MonitorScreen(QWidget):
             self.camera_list.setItemIcon(i, icon)
 
     def _update_retry_icon(self, _theme_name=None):
-     """Refresh icon on the Reconnect button, in the theme's text color."""
-     self.retry_button.setIcon(styles.load_icon("refresh-cw", styles.theme.colors["LINK"], 16))
+        """Refresh icon on the Reconnect button, in the same color as its text."""
+        self.retry_button.setIcon(styles.load_icon("refresh-cw", styles.theme.colors["LINK"], 16))
 
     def set_monitoring(self, running):
         """Lock the camera choice while monitoring runs."""
@@ -289,6 +308,7 @@ if __name__ == "__main__":
     screen.start_camera()
     app.aboutToQuit.connect(screen.stop_camera)
     screen.start_requested.connect(lambda: print("Start Monitoring clicked"))
+    screen.exercises_requested.connect(lambda: print("Exercises clicked"))
     layout = QVBoxLayout(window)
     layout.setContentsMargins(24, 24, 24, 24)
     layout.addWidget(screen)

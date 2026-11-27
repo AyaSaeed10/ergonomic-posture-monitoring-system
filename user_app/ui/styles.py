@@ -94,6 +94,9 @@ DARK = {
     "TOOLTIP_BORDER": rgba(255, 255, 255, 0.14),
     "OVERLAY_BG": rgba(3, 5, 12, 0.62),         # dims the screen behind a confirm box
     "DANGER_HOVER": "#FF8E81",                  # delete button under the mouse (a bit lighter)
+    "ART_BG": rgba(255, 255, 255, 0.05),
+    "EX_CARD_BG": rgba(255, 255, 255, 0.04),   # exercise card in the library
+
 }
 
 LIGHT = {
@@ -146,6 +149,8 @@ LIGHT = {
     "TOOLTIP_BORDER": rgba(20, 30, 70, 0.10),
     "OVERLAY_BG": rgba(20, 30, 70, 0.28),       # dims the screen behind a confirm box
     "DANGER_HOVER": "#A93220",                  # delete button under the mouse (a bit darker)
+    "ART_BG": rgba(79, 70, 229, 0.06),
+    "EX_CARD_BG": rgba(255, 255, 255, 0.70),   # exercise card in the library
 }
 
 
@@ -506,9 +511,43 @@ QToolTip {{
 #FaqItem:hover {{ border-color: {c["INPUT_BORDER_HOVER"]}; }}
 #FaqItem[open="true"] {{ border-color: {c["PRIMARY_START"]}; }}
 #FaqQuestion {{ font-size: 14px; font-weight: 600; color: {c["TEXT"]}; background: transparent; }}
-
-
-
+#ArtTile {{ background: {c["ART_BG"]}; border-radius: 16px; }}
+#ExerciseCard {{
+    background: {c["EX_CARD_BG"]};
+    border: 1px solid {c["GLASS_BORDER"]};
+    border-radius: 20px;
+}}
+#ExerciseCard:hover {{ border-color: {c["LINK"]}; }}
+#Tag {{
+    background: {c["ART_BG"]}; color: {c["LINK"]};
+    border-radius: 9px; padding: 3px 10px; font-size: 12px; font-weight: 600;
+}}
+#TagMuted {{
+    background: {c["ART_BG"]}; color: {c["MUTED"]};
+    border-radius: 9px; padding: 3px 10px; font-size: 12px;
+}}
+#ExerciseTitle {{ font-size: 15px; font-weight: 700; color: {c["TEXT"]}; }}
+#ExerciseText {{ font-size: 13px; color: {c["MUTED"]}; }}
+#ExerciseScroll, #ExercisePage {{ background: transparent; border: none; }}
+#ExerciseScroll QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 0; }}
+#ExerciseScroll QScrollBar::handle:vertical {{
+    background: {c["GLASS_BORDER"]}; border-radius: 4px; min-height: 40px;
+}}
+#ExerciseScroll QScrollBar::add-line:vertical, #ExerciseScroll QScrollBar::sub-line:vertical {{ height: 0; }}
+#Chip {{
+    background: {c["EX_CARD_BG"]}; color: {c["MUTED"]};
+    border: 1px solid {c["GLASS_BORDER"]}; border-radius: 16px;
+    padding: 6px 14px; font-size: 13px; font-weight: 600;
+}}
+#Chip:hover {{ color: {c["TEXT"]}; }}
+#Chip[active="true"] {{ background: {c["LINK"]}; border-color: {c["LINK"]}; color: {c["ICON_ACTIVE"]}; }}
+#ExerciseStep {{ font-size: 14px; color: {c["TEXT"]}; }}
+#FormText {{
+    background: {c["EX_CARD_BG"]}; color: {c["TEXT"]};
+    border: 1px solid {c["GLASS_BORDER"]}; border-radius: 12px;
+    padding: 8px 12px; font-size: 14px;
+}}
+#FormText:focus {{ border-color: {c["LINK"]}; }}
 
 
 /* ---------- number input (same look as QLineEdit) ---------- */
@@ -566,7 +605,9 @@ def add_glass_shadow(widget):
 
     update_color()
     widget.setGraphicsEffect(shadow)
-    theme.changed.connect(update_color)   # new theme -> new shadow color
+    theme.changed.connect(update_color)
+    # the widget is deleted (its shadow too) -> stop updating the shadow's color
+    widget.destroyed.connect(lambda: theme.changed.disconnect(update_color)) # new theme -> new shadow color
 
 
 # ======================================================================

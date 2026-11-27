@@ -54,3 +54,28 @@ def delete_accounts(uids):
         return 0
     result = auth.delete_users(uids)   # Firebase can delete up to 1000 at once
     return result.success_count
+
+
+# =====================================================================
+# Exercises (exercises/{id}) - the catalog the users see
+# =====================================================================
+def list_exercises():
+    """ALL the exercises (also the hidden ones), in their order."""
+    documents = firestore.client().collection("exercises").order_by("order").stream()
+    return [{**document.to_dict(), "id": document.id} for document in documents]
+
+
+def set_exercise_active(exercise_id, active):
+    """Show (True) or hide (False) an exercise for the users."""
+    firestore.client().collection("exercises").document(exercise_id).update({"active": active})
+
+
+def save_exercise(exercise):
+    """Add a new exercise, or replace an existing one (same "id")."""
+    firestore.client().collection("exercises").document(exercise["id"]).set(exercise)
+
+
+def delete_exercise(exercise_id):
+    """Delete an exercise for good. Hiding it (active = False) is usually better:
+    the users' history still points to its id."""
+    firestore.client().collection("exercises").document(exercise_id).delete()

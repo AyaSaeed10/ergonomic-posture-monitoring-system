@@ -14,12 +14,13 @@ from datetime import datetime, timezone
 
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
-    QAbstractItemView, QApplication, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+    QAbstractItemView, QApplication, QFrame, QHBoxLayout, QHeaderView, QLabel,
     QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from admin_app.core.admin_service import delete_accounts, find_stuck_accounts
 from user_app.ui import styles
+from user_app.ui.widgets.confirm_overlay import ConfirmOverlay
 from user_app.ui.widgets.glow_background import GlowBackground
 
 
@@ -141,7 +142,7 @@ class CleanupScreen(QWidget):
         layout.addLayout(bottom)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(40, 40, 40, 40)
+        root.setContentsMargins(0, 0, 0, 0)      # the window (admin_app/main.py) gives the margins
         root.addWidget(panel)
         self._update_buttons()
 
@@ -201,16 +202,18 @@ class CleanupScreen(QWidget):
 
     # ------------------------------------------------------------ delete
     def _on_delete(self):
+        """Ask first - in the app's own confirmation window (looks right in Light and Dark)."""
         selected = self._selected()
-        emails = "\n".join(f"  • {a['email']}" for a in selected[:8])
+        emails = "\n".join(f"•  {a['email']}" for a in selected[:8])
         if len(selected) > 8:
-            emails += f"\n  ... and {len(selected) - 8} more"
-        answer = QMessageBox.question(
-            self, "Delete accounts?",
-            f"Delete {len(selected)} account(s)?\n\n{emails}\n\nThis cannot be undone.",
-            QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
-        if answer != QMessageBox.Yes:
-            return
+            emails += f"\n... and {len(selected) - 8} more"
+        ConfirmOverlay.ask(
+            self, f"Delete {len(selected)} account(s)?",
+            f"{emails}\n\nThis cannot be undone.",
+            "Delete", on_confirm=lambda *_: self._delete_now(selected))
+
+    def _delete_now(self, selected):
+        """The admin confirmed -> delete in the background."""
         self._set_busy(True, "Deleting...")
         self.worker = DeleteWorker([a["uid"] for a in selected])
         self.worker.succeeded.connect(self._on_deleted)
@@ -250,7 +253,9 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     styles.theme.apply()
     window = GlowBackground()          # the screen sits on the glow background
-    QVBoxLayout(window).addWidget(CleanupScreen())
+    layout = QVBoxLayout(window)
+    layout.setContentsMargins(24, 24, 24, 24)
+    layout.addWidget(CleanupScreen())
     window.setWindowTitle("ErgoMon Admin - Unverified accounts")
     window.resize(1100, 760)
     window.show()

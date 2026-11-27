@@ -17,6 +17,8 @@ from PyQt5.QtWidgets import (
 
 from user_app.services.session import session
 from user_app.ui import styles
+from user_app.ui.exercise_player import ExercisePlayer
+from user_app.ui.exercises_screen import ExercisesScreen
 from user_app.ui.help_screen import HelpScreen
 from user_app.ui.login_screen import LoginScreen
 from user_app.ui.monitor_screen import MonitorScreen
@@ -81,6 +83,17 @@ class MainWindow(QMainWindow):
         Each page is a screen; the sidebar chooses which one is shown."""
         self.monitor_screen = MonitorScreen()
         self.monitor_screen.start_requested.connect(lambda: print("Start Monitoring clicked"))
+        self.monitor_screen.exercises_requested.connect(lambda: self.show_page("exercises"))
+
+        # Exercises: the library (Monitor -> Exercises) and the player (a card -> the player)
+        self.exercises_screen = ExercisesScreen()
+        self.exercises_screen.back_requested.connect(lambda: self.show_page("monitor"))
+        self.exercises_screen.exercise_selected.connect(self.open_exercise)
+
+        self.exercise_player = ExercisePlayer()
+        self.exercise_player.back_requested.connect(lambda: self.show_page("exercises"))
+        self.exercise_player.exercise_completed.connect(
+            lambda result: print("Exercise completed (not saved yet):", result))
 
         self.profile_screen = ProfileScreen()
         self.profile_screen.profile_updated.connect(self.on_profile_updated)
@@ -95,10 +108,14 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.monitor_screen)
         self.pages.addWidget(self.profile_screen)
         self.pages.addWidget(self.help_screen)
+        self.pages.addWidget(self.exercises_screen)
+        self.pages.addWidget(self.exercise_player)
         self.page_by_name = {
             "monitor": self.monitor_screen,
             "profile": self.profile_screen,
             "help": self.help_screen,
+            "exercises": self.exercises_screen,
+            "exercise_player": self.exercise_player,
         }
 
         self.sidebar = Sidebar()
@@ -160,7 +177,7 @@ class MainWindow(QMainWindow):
         self._enter_app_shell(guest=False)
 
     def open_guest(self):
-        """"Continue without an account": Monitor only, nothing is saved."""
+        """"Continue without an account": only GUEST_PAGES, nothing is saved."""
         session.start_guest()
         print("Guest mode: nothing is saved")
         self._enter_app_shell(guest=True)
@@ -192,8 +209,15 @@ class MainWindow(QMainWindow):
             return
         if name == "profile":               # always show the current user's details
             self.profile_screen.load_user(self._session_user())
+        if name == "exercises" and not self.exercises_screen.cards:   # first time -> read them from Firestore
+            self.exercises_screen.load()
         self.pages.setCurrentWidget(self.page_by_name[name])
         self.stack.setCurrentWidget(self.app_shell)
+
+    def open_exercise(self, exercise):
+        """A card was clicked in the library -> open it in the player."""
+        self.exercise_player.open_exercise(exercise)
+        self.show_page("exercise_player")
 
     def on_logout_clicked(self):
         """Bottom sidebar button: "Log out" when signed in, "Sign in" for a guest."""

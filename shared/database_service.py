@@ -102,3 +102,37 @@ def remove_user_photo(uid, id_token):
     response = requests.patch(url, json={"fields": {}}, headers=headers)
     if not response.ok:
         raise Exception(response.json()["error"]["status"])
+
+
+# =====================================================================
+# Exercises (the catalog the admin manages in admin_app)
+# =====================================================================
+def _read_value(value):
+    """One Firestore value -> a normal Python value.
+    Firestore sends every value with its type, e.g. {"integerValue": "5"} or
+    {"arrayValue": {"values": [...]}} - this turns it into 5 or [...]."""
+    if "integerValue" in value:
+        return int(value["integerValue"])          # Firestore sends numbers as text
+    if "arrayValue" in value:
+        return [_read_value(item) for item in value["arrayValue"].get("values", [])]
+    if "mapValue" in value:
+        return {key: _read_value(item) for key, item in value["mapValue"].get("fields", {}).items()}
+    if "nullValue" in value:
+        return None
+    return next(iter(value.values()))              # stringValue, booleanValue, doubleValue...
+
+
+def get_exercises():
+    """The exercises the admin made visible (active == True), in their order.
+    No login needed - the Firestore rules let everyone read them (guests too)."""
+    response = requests.get(f"{FIRESTORE_URL}/exercises", params={"pageSize": 300})
+    result = response.json()
+    if "error" in result:
+        raise Exception(result["error"]["status"])
+
+    exercises = []
+    for document in result.get("documents", []):
+        exercise = {name: _read_value(value) for name, value in document.get("fields", {}).items()}
+        if exercise.get("active", False):
+            exercises.append(exercise)
+    return sorted(exercises, key=lambda exercise: exercise.get("order", 0))        
