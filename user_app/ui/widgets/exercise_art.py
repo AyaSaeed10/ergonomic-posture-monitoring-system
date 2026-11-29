@@ -41,7 +41,12 @@ class ExerciseArt(QFrame):
         self.mask = QImage()
         self.cache = (None, None)                          # (color, tinted image) - not re-tinted on every paint
         self.set_art(art)
-        styles.theme.changed.connect(lambda _: self.update())   # repaint in the new theme's colors
+        # a method of this widget (not a lambda) -> PyQt disconnects it by itself when the widget is deleted
+        styles.theme.changed.connect(self._on_theme_changed)
+
+    def _on_theme_changed(self, _theme_name):
+        """The theme changed -> paint again in the new colors."""
+        self.update()
 
     def set_art(self, art):
         """Show another exercise's drawing (art = the file name without .png, or None)."""

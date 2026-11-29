@@ -156,11 +156,11 @@ def total_seconds(exercise):
 
 
 def dose_text(exercise):
-    """Short text for the card, e.g. "5 × 5 s · both sides" or "30 s"."""
+    """Short text for the card, e.g. "5 × 5 s · both sides", "5 reps" or "30 s"."""
     if exercise["reps"] == 1:
-        text = f"{exercise['seconds']} s"
+        text = f"{exercise['seconds']} s"                      # one timed block
     elif exercise["hold"]:
-        text = f"{exercise['reps']} × {exercise['seconds']} s"
+        text = f"{exercise['reps']} × {exercise['seconds']} s"  # reps x seconds of holding
     else:
-        text = f"{exercise['reps']} ×"
+        text = f"{exercise['reps']} reps"                       # just repeat it
     return text + (" · both sides" if exercise["both_sides"] else "")
