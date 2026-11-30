@@ -7,6 +7,8 @@ Written once here, used by both screens.
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
+from user_app.ui.widgets.brand_logo import BrandLogo
+
 FEATURES = (
     "Real-time neck & back monitoring",
     "Smart alerts - only when needed",
@@ -18,18 +20,17 @@ FEATURES = (
 def build_brand_panel():
     panel = QFrame(objectName="BrandPanel")
     layout = QVBoxLayout(panel)
-    layout.setContentsMargins(8, 48, 8, 36)
+    layout.setContentsMargins(8, 32, 8, 36)
     layout.setSpacing(0)
 
-    logo = QLabel("EM", objectName="Logo", alignment=Qt.AlignCenter)
-    logo.setFixedSize(56, 56)
-    layout.addWidget(logo)
-    layout.addSpacing(28)
+    # the ErgoMon illustration (person, chair, camera) - switches with Light / Dark
+    layout.addWidget(BrandLogo(300))
+    layout.addSpacing(24)
 
     layout.addWidget(QLabel("ErgoMon", objectName="BrandName"))
     layout.addSpacing(8)
     layout.addWidget(QLabel("Your AI posture coach.\nSit better, feel better.", objectName="BrandTagline"))
-    layout.addSpacing(40)
+    layout.addSpacing(32)
 
     for text in FEATURES:
         layout.addLayout(_feature_row(text))
