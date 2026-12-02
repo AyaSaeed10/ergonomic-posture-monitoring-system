@@ -14,4 +14,5 @@ torch==2.15.0                      # InstantHMR's person detector (RF-DETR)
 torchvision==0.29.2
 rfdetr==1.12.1
 huggingface_hub==2.4.0             # downloads the InstantHMR model files
-scikit-learn==1.9.1                # posture classifier (later)
+scikit-learn==1.9.1  
+cv2-enumerate-cameras              # posture classifier (later)

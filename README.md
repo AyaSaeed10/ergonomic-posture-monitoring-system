@@ -44,3 +44,5 @@ These steps are for Windows, starting from a freshly downloaded (cloned) copy of
    ```
 
 6. python -m pip install firebase-admin
+
+7.pip install cv2-enumerate-cameras
