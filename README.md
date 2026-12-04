@@ -46,3 +46,38 @@ These steps are for Windows, starting from a freshly downloaded (cloned) copy of
 6. python -m pip install firebase-admin
 
 7.pip install cv2-enumerate-cameras
+
+## Dataset capture tool
+
+`training/capture_dataset.py` takes the pictures for the training dataset.
+It shows the live camera with the same camera setup checks as the Monitor screen
+(side view; ear, shoulder, hip, knee visible; right distance; hold still for 2 s).
+A picture is saved **only when all checks are OK**.
+
+**Run it** from the project folder (with the `.venv` active):
+```
+python -m training.capture_dataset
+```
+
+**How to use it:**
+1. Choose the camera from the list at the top.
+2. Choose the class from the list on the right (or press **1-9**):
+   1. Correct pose
+   2. Back bent forward
+   3. Back bent backward
+   4. Back bent to the left
+   5. Back bent to the right
+   6. Neck bent forward
+   7. Neck bent backward
+   8. Neck bent to the left
+   9. Neck bent to the right
+3. Take the pose and press **Space** (or click "Take picture").
+   - Saved: the video flashes white with a green border, you hear a beep, a green "SAVED #n" box appears
+     and the counter of the class goes up.
+   - Not saved: a red box says which check failed.
+4. Press **Esc** to quit.
+
+Pictures are saved as clean camera frames (no outline or skeleton) to
+`dataset/<class>/<class>_<date>_<time>.jpg`, for example
+`dataset/neck_bent_left/neck_bent_left_20261204_224512_301.jpg`.
+The `dataset/` folder is in `.gitignore`, so the pictures are **not** uploaded to GitHub.

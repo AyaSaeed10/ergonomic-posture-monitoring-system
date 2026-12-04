@@ -10,7 +10,7 @@ import math
 
 from shared.pose import LEFT_SIDE, MIN_VISIBILITY, RIGHT_SIDE
 
-MAX_SIDE_GAP = 0.25        # largest left/right gap of shoulders and hips, as a share of the torso length
+MAX_SIDE_GAP = 0.4        # largest left/right gap of shoulders and hips, as a share of the torso length
 DISTANCE_TOLERANCE = 0.15  # torso size may differ from the target's by up to 15%
 EDGE = 0.02                # points must be at least this far inside the picture (share of its width/height)
 NAMES = ("Ear", "Shoulder", "Hip", "Knee")
