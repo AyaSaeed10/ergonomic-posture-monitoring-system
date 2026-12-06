@@ -26,7 +26,7 @@ PAGES = [
     ("settings", "settings", "Settings", False),
     ("help", "circle-question-mark", "Help", True),
 ]
-GUEST_PAGES = {"monitor",  "exercises", "exercise_player"}   # the only pages a guest can open (main.py checks this too)
+GUEST_PAGES = {"monitor", "help", "exercises", "exercise_player"}   # the only pages a guest can open (main.py checks this too)
 
 PHOTO_ICON_SIZE = 30                # the user's photo on the Profile button (the icons are 22)
 

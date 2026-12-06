@@ -1,8 +1,9 @@
 """
 Login screen - FRONTEND.
 
-Checks email + password with Firebase (shared/auth_service.py),
-then reads the user's name from Firestore (shared/database_service.py).
+Checks email + password with Firebase (shared/auth_service.py), blocks accounts whose
+email is not verified yet, then reads the user's profile from Firestore
+(shared/database_service.py) - and creates it on the first verified login.
 
 Run this screen alone (from the project root):
     python -m user_app.ui.login_screen
@@ -70,7 +71,6 @@ class LoginWorker(QThread):
                 profile = {"first_name": first_name, "last_name": last_name}
 
             # Step 4: everything the app needs about the logged-in user
-                      # Step 4: everything the app needs about the logged-in user
             first_name = profile.get("first_name", "")
             last_name = profile.get("last_name", "")
             user = {

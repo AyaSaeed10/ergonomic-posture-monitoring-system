@@ -1,3 +1,8 @@
+"""
+Firebase config - reads secrets/firebase_config.json (git-ignored, get it from the team)
+and keeps the two values auth_service and database_service need: API_KEY and PROJECT_ID.
+"""
+
 import json
 from pathlib import Path
 

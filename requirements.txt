@@ -1,4 +1,5 @@
-# ErgoMon - libraries the app uses directly (Python 3.14; versions tested together on 2026-11-21).
+# ErgoMon - libraries the app uses directly (Python 3.14; versions tested together on 2026-11-21;
+# cv2-enumerate-cameras and firebase-admin added on 2026-12-06).
 # pip installs their own dependencies automatically.
 
 PyQt5==5.15.11                     # desktop UI
@@ -14,5 +15,6 @@ torch==2.15.0                      # InstantHMR's person detector (RF-DETR)
 torchvision==0.29.2
 rfdetr==1.12.1
 huggingface_hub==2.4.0             # downloads the InstantHMR model files
-scikit-learn==1.9.1  
-cv2-enumerate-cameras              # posture classifier (later)
+scikit-learn==1.9.1                # posture classifier (later)
+cv2-enumerate-cameras==1.4.0       # opens a camera by name in Media Foundation (when DirectShow gives no picture)
+firebase-admin==7.8.0              # admin app only (Firebase Admin SDK)

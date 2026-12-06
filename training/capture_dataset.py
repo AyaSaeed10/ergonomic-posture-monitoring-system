@@ -8,7 +8,7 @@ The saved picture is the clean camera frame (no outline, no skeleton, no text).
 
 Pictures go to:  dataset/<class folder>/<class folder>_<date>_<time>.jpg  (in the project root)
 
-Put this file in the training/ folder and run it from the project root:
+Run it from the project root:
     python -m training.capture_dataset
 
 Keys:  Space = take a picture,  1-9 = choose the class,  Esc = quit

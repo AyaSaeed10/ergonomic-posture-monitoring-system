@@ -43,9 +43,22 @@ These steps are for Windows, starting from a freshly downloaded (cloned) copy of
    python -m user_app.main
    ```
 
-6. python -m pip install firebase-admin
+## Admin app
 
-7.pip install cv2-enumerate-cameras
+`admin_app/` is a separate app for the team (not for users). It has two screens:
+**Unverified accounts** (deletes accounts that never verified their email) and
+**Exercises** (show / hide, edit and delete the exercises the users see).
+
+It needs the Firebase **admin key**, which is **not in Git** (it is secret) - get it from the team.
+Put it here: `secrets/firebase-admin-key.json`. Then run from the project folder:
+```
+python -m admin_app.main
+```
+To upload the exercises from `shared/exercises_data.py` to Firestore (only the ones not there yet):
+```
+python -m admin_app.seed_exercises
+```
+
 
 ## Dataset capture tool
 

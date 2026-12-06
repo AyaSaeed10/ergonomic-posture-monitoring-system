@@ -95,7 +95,7 @@ class RegisterWorker(QThread):
                 raise error from None      # different password -> someone else's account
             if is_email_verified(user["idToken"]):
                 raise error                # a real, verified account -> "already registered"
-            return user                    # unverified account with the same password -> reuse it                   # unverified account with the same password -> reuse it
+            return user                    # unverified account with the same password -> reuse it
 
 # =====================================================================
 # The screen

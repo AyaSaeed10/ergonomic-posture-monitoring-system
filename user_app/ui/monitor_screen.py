@@ -3,7 +3,6 @@ Monitor screen - FRONTEND (home screen after login).
 
 Ready state: live camera (with a camera dropdown) on the left and the setup
 checklist on the right, with the Start Monitoring button.
-"Camera connected" shows the real camera state; the other checks come in Stage 3.
 The "Exercises" button (top right, always there) opens the exercises.
 
 Run this screen alone (from the project root):

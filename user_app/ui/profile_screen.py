@@ -92,7 +92,7 @@ class ProfileScreen(QWidget):
     def _build_ui(self):
         """ONE centered glass card, split into sections (like account settings pages):
 
-            (AS)  Aya Saeed / email
+            (JS)  John Smith / email
                   Change photo · Remove
             ───────────────────────────────────────────
             Personal details   |  [First name] [Last name]
@@ -140,8 +140,8 @@ class ProfileScreen(QWidget):
         root.addStretch()
 
     def _build_header(self):
-        """(AS)  Aya Saeed
-                 ayas@gmail.com
+        """(JS)  John Smith
+                 john.smith@example.com
                  Change photo · Remove"""
         self.avatar = QLabel("", objectName="Avatar", alignment=Qt.AlignCenter)
         self.avatar.setFixedSize(64, 64)
@@ -312,7 +312,7 @@ class ProfileScreen(QWidget):
         self.photo_loader.start()
 
     def _show_photo(self, photo_base64):
-        """Photo inside the circle - or the initials (AS) when there is no photo."""
+        """Photo inside the circle - or the initials (JS) when there is no photo."""
         self.user["photo"] = photo_base64 or ""
         has_photo = bool(photo_base64)
         self.remove_photo_button.setVisible(has_photo)
@@ -498,8 +498,8 @@ if __name__ == "__main__":
     styles.theme.apply()
     window = GlowBackground()          # the screen sits on the glow background
     screen = ProfileScreen()
-    screen.load_user({"uid": "test", "email": "aya@example.com", "id_token": "",
-                      "first_name": "Aya", "last_name": "Saeed"})
+    screen.load_user({"uid": "test", "email": "john.smith@example.com", "id_token": "",
+                      "first_name": "John", "last_name": "Smith"})
     screen.profile_updated.connect(lambda names: print("profile_updated:", names))
     screen.tokens_changed.connect(lambda _: print("tokens_changed"))
     screen.account_deleted.connect(lambda: print("account_deleted"))

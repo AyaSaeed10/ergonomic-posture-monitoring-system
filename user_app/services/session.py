@@ -13,8 +13,8 @@ Session - ONE shared object that knows who is signed in.
   Windows Credential Manager (keyring library). On the next start, restore()
   uses it to sign in again without the password.
 - Three states (session.state): "signed_in", "guest" or "signed_out".
-  Guest = "Continue without an account": live monitoring only, nothing is saved
-  (no Firebase, no keyring) and a saved "Remember me" token is left untouched.
+  Guest = "Continue without an account": Monitor, Help and Exercises only, nothing is saved
+  (no account, no keyring) and a saved "Remember me" token is left untouched.
 """
 
 import keyring

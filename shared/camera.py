@@ -6,6 +6,9 @@ Works for any camera:
   2. If DirectShow cannot give a picture: Media Foundation, the camera with the SAME NAME.
      Newer virtual cameras (e.g. DroidCam 7) open only there, and Media Foundation
      numbers the cameras in a different order - so we look them up by name, not by number.
+
+Each way gets up to TRIES tries. Each try opens the camera, waits WAIT_SECONDS (1 s) and
+then needs 3 frames in a row that are less than half pure black (a real picture).
 """
 
 import time
@@ -14,8 +17,8 @@ import cv2
 from cv2_enumerate_cameras import enumerate_cameras
 from pygrabber.dshow_graph import FilterGraph
 
-WARM_UP_SECONDS = 3      # how long a camera may take to send a real picture
-MIN_BRIGHTNESS = 10      # darker than this = a black frame (the camera is not ready / busy)
+TRIES = 3            # tries per way of opening (the GoPro needs a few)
+WAIT_SECONDS = 1     # wait after opening, before checking the picture
 
 
 class Camera:
@@ -24,15 +27,17 @@ class Camera:
         self.cap = None
         opened_any = False
         for backend, backend_index in self._candidates(index):
-            cap = cv2.VideoCapture(backend_index, backend)
-            if not cap.isOpened():
-                cap.release()
-                continue
-            opened_any = True
-            if self._warm_up(cap):
-                self.cap = cap
-                return
-            cap.release()
+            for _ in range(TRIES):
+                cap = cv2.VideoCapture(backend_index, backend)
+                if not cap.isOpened():
+                    cap.release()
+                    break                      # this way can't open it -> try the next way
+                opened_any = True
+                time.sleep(WAIT_SECONDS)       # let the camera warm up
+                if all(self._has_image(cap) for _ in range(3)):
+                    self.cap = cap
+                    return
+                cap.release()                  # no picture yet -> close and try again
         # it opened but never sent a picture -> another app uses it; it never opened -> not found
         self.error = "busy" if opened_any else "not_found"
 
@@ -48,16 +53,10 @@ class Camera:
                     yield cv2.CAP_MSMF, info.index
 
     @staticmethod
-    def _warm_up(cap):
-        """Read frames for up to WARM_UP_SECONDS, until 3 in a row are real pictures."""
-        good, deadline = 0, time.time() + WARM_UP_SECONDS
-        while time.time() < deadline:
-            ok, frame = cap.read()
-            good = good + 1 if ok and frame.mean() > MIN_BRIGHTNESS else 0
-            if good >= 3:
-                return True
-            time.sleep(0.05)
-        return False
+    def _has_image(cap):
+        """A real picture = less than half of it is pure black."""
+        ok, frame = cap.read()
+        return ok and (frame == 0).mean() < 0.5
 
     def read(self):
         ok, frame = self.cap.read()

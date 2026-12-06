@@ -66,7 +66,6 @@ def draw_outline(frame, target):
 
 if __name__ == "__main__":
     from shared.camera import Camera
-    from shared.pose import Pose, draw_skeleton
 
     camera = Camera(1)    # 0 = laptop camera, 1 = GoPro
     pose = Pose()         # load the model after the camera is open

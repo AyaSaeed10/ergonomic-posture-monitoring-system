@@ -1,3 +1,10 @@
+"""
+Database service - reads and writes Firestore through its REST API (requests).
+
+- users/{uid}: the user's profile (name, email, photo), sent with the user's ID token
+- exercises/:  the exercise catalog (only read here; the admin app edits it)
+"""
+
 import requests
 from datetime import datetime, timezone
 from shared.firebase_config import PROJECT_ID
@@ -7,6 +14,7 @@ FIRESTORE_URL = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/data
 
 
 def create_user_profile(uid, id_token, first_name, last_name, email):
+    """Create the profile users/{uid} in Firestore (on the user's first verified login)."""
     # 1. Where to save: collection "users", document named by the user's ID
     url = f"{FIRESTORE_URL}/users?documentId={uid}"
 
@@ -49,14 +57,16 @@ def get_user_profile(uid, id_token):
     if not response.ok:
         raise Exception(result["error"]["status"])
 
-    # Firestore format {"name": {"stringValue": "Aya"}}  ->  {"name": "Aya"}
+    # Firestore format {"name": {"stringValue": "John"}}  ->  {"name": "John"}
     profile = {}
     for field_name, typed_value in result.get("fields", {}).items():
         profile[field_name] = list(typed_value.values())[0]
     return profile
 
 
- # Profile Page
+# =====================================================================
+# Profile page
+# =====================================================================
 def update_user_profile(uid, id_token, first_name, last_name):
     """Change the user's first and last name in Firestore (other fields stay as they are)."""
     # updateMask = "change ONLY these fields" (without it, Firestore would replace the whole document)

@@ -1,3 +1,11 @@
+"""
+Auth service - talks to Firebase Authentication through its REST API (requests).
+
+Register, login, email verification, password reset and change, delete account,
+and renewing the 1-hour ID token. Used by the Login, Register and Profile screens
+and by the session.
+"""
+
 import requests
 from shared.firebase_config import API_KEY
 
@@ -59,7 +67,10 @@ def send_verification_email(id_token):
     result = response.json()
     if not response.ok:
         raise Exception(result["error"]["message"])
-    #reset passowrd
+
+
+# ---------------------------------------------------------------- password reset & account checks
+
 def send_password_reset_email(email):
     """Ask Firebase to send a 'reset your password' link to this email."""
     data = {"requestType": "PASSWORD_RESET", "email": email}
@@ -84,7 +95,10 @@ def delete_account(id_token):
     response = requests.post(DELETE_URL, json=data)
     if not response.ok:
         raise Exception(response.json()["error"]["message"])
-#profile page
+
+
+# ---------------------------------------------------------------- profile page
+
 def change_password(id_token, new_password):
     """Set a new password. Needs a FRESH id_token (log in again with the current password first).
     Firebase signs out all other devices and returns new tokens: idToken, refreshToken, expiresIn."""
@@ -94,6 +108,8 @@ def change_password(id_token, new_password):
     if response.ok:
         return result
     raise Exception(result["error"]["message"])
+
+
 # ---------------------------------------------------------------- staying logged in
 
 def refresh_id_token(refresh_token):

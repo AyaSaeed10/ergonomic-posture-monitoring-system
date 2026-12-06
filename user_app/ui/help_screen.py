@@ -46,17 +46,20 @@ CAMERA_STEPS = [
 
 CHECKLIST_ITEMS = [
     ("Camera connected",
-     "ErgoMon can open your camera.",
-     "Check the cable, choose another camera in the list, or close apps that use it (Zoom, Teams)."),
-    ("Side view detected",
-     "The camera sees you from the side.",
+     "ErgoMon can open your camera and gets a real picture from it.",
+     "Choose another camera in the list, close apps that use it (Zoom, Teams), or click \"Reconnect camera\"."),
+    ("Side view",
+     "The camera sees you from the side: your two shoulders (and your two hips) almost overlap.",
      "Turn the camera so it faces your shoulder, not your face."),
-    ("Distance 1.5 – 2 m",
-     "You are at a good distance from the camera.",
-     "Move the camera closer or further until the check turns green."),
     ("Ear, shoulder, hip, knee visible",
-     "All four body points are inside the frame.",
-     "Move the camera back or lower it a little, and make sure nothing covers you."),
+     "The four body points on the side that faces the camera are clearly seen.",
+     "Make sure nothing covers you and your knee is in the picture - move the camera back or lower it a little."),
+    ("Right distance",
+     "Your whole side is inside the picture and looks about as big as the green outline.",
+     "Too close: move the camera back. Too far: move it closer. Part of you outside: move into the picture."),
+    ("Hold still",
+     "All the checks above stay green for 2 seconds - then Start Monitoring unlocks.",
+     "Sit still in your normal working position for a moment."),
 ]
 
 POSTURE_TIPS = [
@@ -489,7 +492,7 @@ class HelpScreen(QWidget):
 
         for label, value in (("Team", "Aya Saeed · Marwan Zayyad"),
                              ("Advisor", "Dr. Reuven Cohen"),
-                             ("Project", "Final Project (61998) · Braude College of Engineering")):
+                             ("Project", "Final Project (61999) · Braude College of Engineering")):
             row = QHBoxLayout()
             name = QLabel(label, objectName="FieldLabel")
             name.setFixedWidth(90)

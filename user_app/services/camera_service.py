@@ -1,3 +1,12 @@
+"""
+Camera service - runs the camera and the pose detection in a background thread (QThread),
+so the window never freezes. Sends every frame with its body points to the screen.
+Also gives the screens list_cameras (the camera names for the dropdown).
+
+Test alone (from the project root):
+    python -m user_app.services.camera_service
+"""
+
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from shared.camera import Camera, list_cameras
