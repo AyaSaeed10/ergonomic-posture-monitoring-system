@@ -2,6 +2,7 @@
 Database service - reads and writes Firestore through its REST API (requests).
 
 - users/{uid}: the user's profile (name, email, photo), sent with the user's ID token
+- users/{uid}/settings/preferences: the user's settings (only those that differ from the defaults)
 - exercises/:  the exercise catalog (only read here; the admin app edits it)
 """
 
@@ -115,6 +116,45 @@ def remove_user_photo(uid, id_token):
 
 
 # =====================================================================
+# Settings page
+# =====================================================================
+def get_user_settings(uid, id_token):
+    """The user's saved settings as a dictionary ({} if they never saved any)."""
+    url = f"{FIRESTORE_URL}/users/{uid}/settings/preferences"
+    headers = {"Authorization": f"Bearer {id_token}"}
+
+    response = requests.get(url, headers=headers)
+    result = response.json()
+
+    if response.status_code == 404:      # never saved -> the app uses the defaults
+        return {}
+    if not response.ok:
+        raise Exception(result["error"]["status"])
+    return {name: _read_value(value) for name, value in result.get("fields", {}).items()}
+
+
+def save_user_settings(uid, id_token, settings):
+    """Save the settings as users/{uid}/settings/preferences.
+    The whole document is replaced (no updateMask), so a setting that is no longer
+    in `settings` is removed. The first save creates the document."""
+    url = f"{FIRESTORE_URL}/users/{uid}/settings/preferences"
+    headers = {"Authorization": f"Bearer {id_token}"}
+    data = {"fields": {name: _write_value(value) for name, value in settings.items()}}
+    response = requests.patch(url, json=data, headers=headers)
+    if not response.ok:
+        raise Exception(response.json()["error"]["status"])
+
+
+def _write_value(value):
+    """A normal Python value -> Firestore's typed value (the opposite of _read_value)."""
+    if isinstance(value, bool):          # before int: in Python, True is also an int
+        return {"booleanValue": value}
+    if isinstance(value, int):
+        return {"integerValue": str(value)}
+    return {"stringValue": str(value)}
+
+
+# =====================================================================
 # Exercises (the catalog the admin manages in admin_app)
 # =====================================================================
 def _read_value(value):
@@ -145,4 +185,4 @@ def get_exercises():
         exercise = {name: _read_value(value) for name, value in document.get("fields", {}).items()}
         if exercise.get("active", False):
             exercises.append(exercise)
-    return sorted(exercises, key=lambda exercise: exercise.get("order", 0))        
+    return sorted(exercises, key=lambda exercise: exercise.get("order", 0))        

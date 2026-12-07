@@ -7,6 +7,8 @@ ErgoMon design system - "glass" style, Light / Dark themes for the WHOLE app.
 - add_glass_shadow() gives a glass panel its soft drop shadow.
 - `theme` is ONE object shared by all screens: theme.toggle() switches
   the whole application, and the choice is remembered for next time.
+  theme.set_mode("light" / "dark" / "auto", dark_from, dark_to) is used by Settings;
+  "auto" is dark between the two times and light the rest of the day.
 
 The glowing background behind the screens is painted by
 user_app/ui/widgets/glow_background.py using the GLOWS colors below.
@@ -14,7 +16,7 @@ user_app/ui/widgets/glow_background.py using the GLOWS colors below.
 
 from pathlib import Path
 
-from PyQt5.QtCore import QByteArray, QObject, QSettings, Qt, pyqtSignal
+from PyQt5.QtCore import QByteArray, QObject, QSettings, Qt, QTime, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtWidgets import QApplication, QGraphicsDropShadowEffect
@@ -477,12 +479,19 @@ QToolTip {{
 #HelpNavButton:hover {{ background: {c["HOVER_BG"]}; color: {c["TEXT"]}; }}
 #HelpNavButton[active="true"] {{ background: {c["LINK_HOVER_BG"]}; color: {c["LINK"]}; }}
 
-#HelpScroll, #HelpPage {{ background: transparent; border: none; }}
-#HelpScroll QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
-#HelpScroll QScrollBar::handle:vertical {{ background: {c["BORDER"]}; border-radius: 4px; min-height: 40px; }}
-#HelpScroll QScrollBar::handle:vertical:hover {{ background: {c["INPUT_BORDER_HOVER"]}; }}
-#HelpScroll QScrollBar::add-line:vertical, #HelpScroll QScrollBar::sub-line:vertical {{ height: 0; }}
-#HelpScroll QScrollBar::add-page:vertical, #HelpScroll QScrollBar::sub-page:vertical {{ background: transparent; }}
+/* scroll area inside a card - Help and Settings use the same look */
+#HelpScroll, #HelpPage, #SettingsScroll, #SettingsPage {{ background: transparent; border: none; }}
+#HelpScroll QScrollBar:vertical, #SettingsScroll QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
+#HelpScroll QScrollBar::handle:vertical, #SettingsScroll QScrollBar::handle:vertical {{
+    background: {c["BORDER"]}; border-radius: 4px; min-height: 40px;
+}}
+#HelpScroll QScrollBar::handle:vertical:hover, #SettingsScroll QScrollBar::handle:vertical:hover {{
+    background: {c["INPUT_BORDER_HOVER"]};
+}}
+#HelpScroll QScrollBar::add-line:vertical, #HelpScroll QScrollBar::sub-line:vertical,
+#SettingsScroll QScrollBar::add-line:vertical, #SettingsScroll QScrollBar::sub-line:vertical {{ height: 0; }}
+#HelpScroll QScrollBar::add-page:vertical, #HelpScroll QScrollBar::sub-page:vertical,
+#SettingsScroll QScrollBar::add-page:vertical, #SettingsScroll QScrollBar::sub-page:vertical {{ background: transparent; }}
 
 #HelpItemTitle {{ font-size: 15px; font-weight: 600; color: {c["TEXT"]}; }}
 #HelpText {{ font-size: 14px; color: {c["MUTED"]}; }}
@@ -550,8 +559,8 @@ QToolTip {{
 #FormText:focus {{ border-color: {c["LINK"]}; }}
 
 
-/* ---------- number input (same look as QLineEdit) ---------- */
-QSpinBox {{
+/* ---------- number and time inputs (same look as QLineEdit) ---------- */
+QSpinBox, QTimeEdit {{
     min-height: 36px;
     background: {c["INPUT_BG"]};
     border: 1.5px solid {c["INPUT_BORDER"]};
@@ -559,8 +568,8 @@ QSpinBox {{
     padding: 0 10px;
     color: {c["TEXT"]};
 }}
-QSpinBox:hover {{ border-color: {c["INPUT_BORDER_HOVER"]}; }}
-QSpinBox:focus {{ border-color: {c["PRIMARY_START"]}; background: {c["INPUT_FOCUS_BG"]}; }}
+QSpinBox:hover, QTimeEdit:hover {{ border-color: {c["INPUT_BORDER_HOVER"]}; }}
+QSpinBox:focus, QTimeEdit:focus {{ border-color: {c["PRIMARY_START"]}; background: {c["INPUT_FOCUS_BG"]}; }}
 """
 
 
@@ -615,12 +624,23 @@ def add_glass_shadow(widget):
 # ======================================================================
 class ThemeManager(QObject):
     changed = pyqtSignal(str)   # sends "light" or "dark" after every change
+    CLOCK_CHECK_MS = 60_000     # auto: look at the clock once a minute
 
     def __init__(self):
         super().__init__()
-        # QSettings saves small values on the computer (remembered after closing)
+        # QSettings saves small values on the computer (remembered after closing).
+        # The theme choice is kept there so the app opens in the right theme before login;
+        # after login, Settings (Firestore) sets it with set_mode().
         self.settings = QSettings("ErgoMon", "UserApp")
-        self.name = self.settings.value("theme", "light")
+        self._read_saved_choice()
+        self.name = self._theme_now()                  # what is shown now: "light" or "dark"
+        self.clock = QTimer(self)                      # started in apply() (needs the running app)
+        self.clock.timeout.connect(lambda: self._show(self._theme_now()))
+
+    def _read_saved_choice(self):
+        self.mode = self.settings.value("theme", "light")          # "light", "dark" or "auto"
+        self.dark_from = self.settings.value("dark_from", "20:00")  # auto: dark from ...
+        self.dark_to = self.settings.value("dark_to", "07:00")      # ... until
 
     @property
     def colors(self):
@@ -630,13 +650,47 @@ class ThemeManager(QObject):
         """Apply the current theme to the whole application."""
         load_fonts()
         QApplication.instance().setStyleSheet(build_stylesheet(self.colors))
+        if not self.clock.isActive():
+            self.clock.start(self.CLOCK_CHECK_MS)
         self.changed.emit(self.name)
 
     def toggle(self):
-        """Switch light <-> dark, remember the choice and apply it."""
-        self.name = "dark" if self.name == "light" else "light"
-        self.settings.setValue("theme", self.name)
-        self.apply()
+        """Switch light <-> dark (the theme buttons) and remember the choice."""
+        self.set_mode("dark" if self.name == "light" else "light")
+
+    def set_mode(self, mode, dark_from=None, dark_to=None, remember=True):
+        """Choose "light", "dark" or "auto" (+ the auto times, "HH:mm").
+        remember=False -> only a preview (Settings before Save); restore() undoes it."""
+        self.mode = mode
+        self.dark_from = dark_from or self.dark_from
+        self.dark_to = dark_to or self.dark_to
+        if remember:
+            self.settings.setValue("theme", self.mode)
+            self.settings.setValue("dark_from", self.dark_from)
+            self.settings.setValue("dark_to", self.dark_to)
+        self._show(self._theme_now())
+
+    def restore(self):
+        """Back to the remembered choice (ends a preview)."""
+        self._read_saved_choice()
+        self._show(self._theme_now())
+
+    def _theme_now(self):
+        """"light" or "dark" for the current mode - for auto, by the clock."""
+        if self.mode != "auto":
+            return self.mode
+        now = QTime.currentTime().toString("HH:mm")   # "HH:mm" text compares like the time
+        if self.dark_from <= self.dark_to:             # e.g. 13:00 -> 18:00
+            dark = self.dark_from <= now < self.dark_to
+        else:                                          # over midnight, e.g. 20:00 -> 07:00
+            dark = now >= self.dark_from or now < self.dark_to
+        return "dark" if dark else "light"
+
+    def _show(self, name):
+        """Re-color the app only if the theme really changes."""
+        if name != self.name:
+            self.name = name
+            self.apply()
 
 
-theme = ThemeManager()
+theme = ThemeManager()

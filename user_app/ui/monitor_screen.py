@@ -76,6 +76,8 @@ class MonitorScreen(QWidget):
         self.camera = None
         self.settings = QSettings("ErgoMon", "UserApp")
         self.target = target_pose.load()   # outline = visual guide only, no check uses it
+        self.outline = self.target         # the target, mirrored if the user faces the other way
+        self.show_skeleton = True          # Settings > "Show the skeleton" (set by the main window)
         self.all_ok_since = None           # when all checks became OK (for "Hold still")
         self._build_ui()
 
@@ -173,9 +175,12 @@ class MonitorScreen(QWidget):
         self.camera_list.setEnabled(not running)
 
     def show_frame(self, frame, points):
-        if self.target:
-            target_pose.draw_outline(frame, self.target)
-        if points:
+        if self.target and points:
+            flip = target_pose.facing(points) != target_pose.facing(self.target)
+            self.outline = target_pose.mirrored(self.target) if flip else self.target
+        if self.outline:
+            target_pose.draw_outline(frame, self.outline)
+        if points and self.show_skeleton:
             draw_skeleton(frame, points)
         h, w, _ = frame.shape
         self.update_checks(points, w, h)
@@ -314,4 +319,4 @@ if __name__ == "__main__":
     window.setWindowTitle("ErgoMon - Monitor")
     window.resize(1200, 800)
     window.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec_())

@@ -34,6 +34,18 @@ def save(samples, w, h):
     FILE.write_text(json.dumps({"image_size": [w, h], "points": points}, indent=1))
 
 
+def facing(points):
+    """+1 if the user faces the right of the picture, -1 if the left (sitting: the knees are in front of the hips)."""
+    knees = (points[25][0] + points[26][0]) / 2
+    hips = (points[23][0] + points[24][0]) / 2
+    return 1 if knees > hips else -1
+
+
+def mirrored(target):
+    """The target pose flipped left-right (x -> 1 - x)."""
+    return [[round(1 - x, 4), y, v] for x, y, v in target]
+
+
 # MediaPipe point numbers of each side
 LEFT = {"ear": 7, "shoulder": 11, "elbow": 13, "wrist": 15, "hand": 19, "hip": 23, "knee": 25, "ankle": 27, "heel": 29, "toe": 31}
 RIGHT = {"ear": 8, "shoulder": 12, "elbow": 14, "wrist": 16, "hand": 20, "hip": 24, "knee": 26, "ankle": 28, "heel": 30, "toe": 32}

@@ -3,7 +3,7 @@ Sidebar - floating glass icon bar on the left of the app (after login).
 
 Top: the Profile button (the user's photo, or the Profile icon if there is no photo),
      then one icon per page (tooltip on hover, the active page is highlighted).
-Bottom: theme switch (sun / moon) and Log out.
+Bottom: theme switch (sun / moon - guests only; signed-in users choose it in Settings) and Log out.
 Pages that are not built yet show "coming soon" in their tooltip and do nothing.
 
 Guest mode (set_guest(True)): only the pages in GUEST_PAGES can be opened. The
@@ -23,7 +23,7 @@ PROFILE = ("profile", "user", "Profile", True)     # at the top of the sidebar
 PAGES = [
     ("monitor", "video", "Monitor", True),
     ("dashboard", "layout-dashboard", "Dashboard", False),
-    ("settings", "settings", "Settings", False),
+    ("settings", "settings", "Settings", True),
     ("help", "circle-question-mark", "Help", True),
 ]
 GUEST_PAGES = {"monitor", "help", "exercises", "exercise_player"}   # the only pages a guest can open (main.py checks this too)
@@ -72,8 +72,9 @@ class Sidebar(QFrame):
         return button
 
     def set_guest(self, guest):
-        """Switch between the signed-in look and the guest look (locked pages, "Sign in")."""
+        """Switch between the signed-in look and the guest look (locked pages, "Sign in", theme switch)."""
         self.guest = guest
+        self.theme_button.setVisible(guest)     # signed in -> the theme is chosen in Settings
         self._refresh()
 
     def set_photo(self, photo):
@@ -94,9 +95,13 @@ class Sidebar(QFrame):
             self.select_page(name)
 
     def select_page(self, name):
+        self.mark_active(name)
+        self.page_selected.emit(name)
+
+    def mark_active(self, name):
+        """Highlight a page's icon without opening the page."""
         self.active_page = name
         self._refresh()
-        self.page_selected.emit(name)
 
     def _refresh(self):
         """Redraw icons in the current theme's colors and highlight the active page."""
@@ -127,4 +132,4 @@ class Sidebar(QFrame):
             self.logout_button.setToolTip("Sign in or create an account")
         else:
             self.logout_button.setIcon(styles.load_icon("log-out", colors["ICON"]))
-            self.logout_button.setToolTip("Log out")
+            self.logout_button.setToolTip("Log out")

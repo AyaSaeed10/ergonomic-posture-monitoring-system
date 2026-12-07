@@ -9,6 +9,9 @@ It covers the whole window with a dim layer (#Overlay, color OVERLAY_BG) and sho
 
 on_confirm gets the typed password ("" when ask_password is False).
 Cancel button or Esc -> the overlay just closes.
+
+Optional: a middle button (discard_text + on_discard) and a non-red main button
+(confirm_style="PrimaryButton"), e.g. "Save your changes?"  [Cancel] [Discard] [Save]
 """
 
 from PyQt5.QtCore import QEvent, Qt, pyqtSignal
@@ -20,9 +23,11 @@ from user_app.ui.widgets.floating_field import FloatingField
 
 class ConfirmOverlay(QWidget):
     confirmed = pyqtSignal(str)    # the password ("" if no password was asked)
+    discarded = pyqtSignal()       # the middle button (only if discard_text was given)
     cancelled = pyqtSignal()
 
-    def __init__(self, host, title, message, confirm_text, ask_password=False):
+    def __init__(self, host, title, message, confirm_text, ask_password=False,
+                 discard_text=None, confirm_style="DangerButton"):
         super().__init__(host)                           # a child of the app window
         self.setObjectName("Overlay")                    # dim layer (styles.py)
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -53,7 +58,7 @@ class ConfirmOverlay(QWidget):
             layout.addWidget(self.error)
         layout.addSpacing(20)
 
-        # [ ........ Cancel ] [ Confirm ]
+        # [ ........ Cancel ] [ (Discard) ] [ Confirm ]
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
         buttons.addStretch()
@@ -62,9 +67,15 @@ class ConfirmOverlay(QWidget):
         cancel.setFixedWidth(120)
         cancel.clicked.connect(self._cancel)
         buttons.addWidget(cancel)
-        confirm = QPushButton(confirm_text, objectName="DangerButton")
+        if discard_text:
+            discard = QPushButton(discard_text, objectName="SecondaryButton")
+            discard.setCursor(Qt.PointingHandCursor)
+            discard.setFixedWidth(120)
+            discard.clicked.connect(self._discard)
+            buttons.addWidget(discard)
+        confirm = QPushButton(confirm_text, objectName=confirm_style)
         confirm.setCursor(Qt.PointingHandCursor)
-        confirm.setFixedWidth(190)
+        confirm.setFixedWidth(150 if discard_text else 190)   # narrower when 3 buttons share the row
         confirm.clicked.connect(self._confirm)
         buttons.addWidget(confirm)
         layout.addLayout(buttons)
@@ -105,6 +116,10 @@ class ConfirmOverlay(QWidget):
         self._close()
         self.confirmed.emit(password)
 
+    def _discard(self):
+        self._close()
+        self.discarded.emit()
+
     def _cancel(self):
         self._close()
         self.cancelled.emit()
@@ -122,9 +137,13 @@ class ConfirmOverlay(QWidget):
 
     # ------------------------------------------------------------ the easy way to use it
     @staticmethod
-    def ask(widget, title, message, confirm_text, on_confirm, ask_password=False):
+    def ask(widget, title, message, confirm_text, on_confirm, ask_password=False,
+            discard_text=None, on_discard=None, confirm_style="DangerButton"):
         """Show the overlay over the window that holds `widget`.
-        on_confirm(password) runs only if the user confirms."""
-        overlay = ConfirmOverlay(widget.window(), title, message, confirm_text, ask_password)
+        on_confirm(password) runs only if the user confirms; on_discard() only if they discard."""
+        overlay = ConfirmOverlay(widget.window(), title, message, confirm_text, ask_password,
+                                 discard_text, confirm_style)
         overlay.confirmed.connect(on_confirm)
-        return overlay
+        if on_discard:
+            overlay.discarded.connect(on_discard)
+        return overlay

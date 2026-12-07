@@ -17,7 +17,7 @@ Run this screen alone (from the project root):
 import os
 import sys
 
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QImage, QPixmap
 from PyQt5.QtWidgets import (
     QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
@@ -27,12 +27,14 @@ from shared.auth_service import change_password, delete_account, login
 from shared.database_service import (
     delete_user_profile, get_user_profile, remove_user_photo, save_user_photo, update_user_profile,
 )
+from user_app.services.background_task import BackgroundTask
 from user_app.services.session import session
 from user_app.ui import styles
 from user_app.ui.widgets.confirm_overlay import ConfirmOverlay
 from user_app.ui.widgets.floating_field import FloatingField
 from user_app.ui.widgets.glow_background import GlowBackground
 from user_app.ui.widgets.photo import image_to_base64, round_photo
+from user_app.ui.widgets.section import add_divider, new_section, right_aligned, show_banner
 
 MAX_FILE_MB = 10                    # bigger files are refused
 
@@ -43,31 +45,7 @@ FIREBASE_ERRORS = {
     "WEAK_PASSWORD": "The new password must be at least 6 characters.",
     "TOO_MANY_ATTEMPTS_TRY_LATER": "Too many attempts. Please try again later.",
     "CREDENTIAL_TOO_OLD_LOGIN_AGAIN": "Please log out and log in again, then try once more.",
-    "PERMISSION_DENIED": "The database refused the request (permission denied).",
 }
-
-
-# =====================================================================
-# One background worker for every action on this screen:
-# it runs a function in the background and reports the result.
-# =====================================================================
-class TaskWorker(QThread):
-    succeeded = pyqtSignal(object)
-    failed = pyqtSignal(str)
-
-    def __init__(self, task):
-        super().__init__()
-        self.task = task          # a function with no arguments
-
-    def run(self):
-        try:
-            self.succeeded.emit(self.task())
-        except Exception as error:
-            code = str(error).split(" ")[0]
-            if "ConnectionError" in type(error).__name__ or "Max retries" in str(error):
-                self.failed.emit("No internet connection. Please check your network.")
-            else:
-                self.failed.emit(FIREBASE_ERRORS.get(code, f"Something went wrong: {error}"))
 
 
 # =====================================================================
@@ -121,11 +99,11 @@ class ProfileScreen(QWidget):
         self.photo_message.hide()
         layout.addWidget(self.photo_message)
         layout.addWidget(self._build_header())
-        self._add_divider(layout)
+        add_divider(layout)
         layout.addLayout(self._build_details_section())
-        self._add_divider(layout)
+        add_divider(layout)
         layout.addLayout(self._build_password_section())
-        self._add_divider(layout)
+        add_divider(layout)
         layout.addLayout(self._build_delete_section())
 
         # the card stays centered, both horizontally and vertically
@@ -181,52 +159,8 @@ class ProfileScreen(QWidget):
         row.addStretch()
         return header
 
-    @staticmethod
-    def _add_divider(layout):
-        """A thin line between two sections (#Divider in styles.py)."""
-        layout.addSpacing(26)
-        line = QFrame(objectName="Divider")
-        line.setFixedHeight(1)
-        layout.addWidget(line)
-        layout.addSpacing(26)
-
-    def _new_section(self, title, description):
-        """[title + description on the left | content on the right].
-        Returns (section_layout, content_layout, banner)."""
-        info = QVBoxLayout()
-        info.setContentsMargins(0, 0, 0, 0)
-        info.setSpacing(4)
-        info.addWidget(QLabel(title, objectName="PanelTitle"))
-        info.addWidget(QLabel(description, objectName="PanelSubtitle", wordWrap=True))
-        info.addStretch()
-        info_widget = QWidget()
-        info_widget.setLayout(info)
-        info_widget.setFixedWidth(230)
-
-        content = QVBoxLayout()
-        content.setSpacing(12)
-        banner = QLabel(objectName="Banner", wordWrap=True)
-        banner.hide()
-        content.addWidget(banner)
-
-        section = QHBoxLayout()
-        section.setSpacing(36)
-        section.addWidget(info_widget, 0, Qt.AlignTop)
-        section.addLayout(content, 1)
-        return section, content, banner
-
-    @staticmethod
-    def _right_aligned(button):
-        """Put a button on the right side of its own row."""
-        button.setCursor(Qt.PointingHandCursor)
-        button.setFixedWidth(190)
-        row = QHBoxLayout()
-        row.addStretch()
-        row.addWidget(button)
-        return row
-
     def _build_details_section(self):
-        section, content, self.details_banner = self._new_section(
+        section, content, self.details_banner = new_section(
             "Personal details", "The name ErgoMon uses to greet you.")
 
         names = QHBoxLayout()
@@ -239,7 +173,7 @@ class ProfileScreen(QWidget):
 
         self.save_button = QPushButton("Save changes", objectName="PrimaryButton")
         self.save_button.clicked.connect(self._on_save_name)
-        content.addLayout(self._right_aligned(self.save_button))
+        content.addLayout(right_aligned(self.save_button))
 
         for field in (self.first_name_input, self.last_name_input):
             field.textChanged.connect(lambda _, f=field: self._set_invalid(f, False))
@@ -247,7 +181,7 @@ class ProfileScreen(QWidget):
         return section
 
     def _build_password_section(self):
-        section, content, self.password_banner = self._new_section(
+        section, content, self.password_banner = new_section(
             "Password", "Enter your current password first. Other devices will be signed out.")
 
         self.current_password = FloatingField("Current password", password=True)
@@ -262,7 +196,7 @@ class ProfileScreen(QWidget):
 
         self.password_button = QPushButton("Change password", objectName="PrimaryButton")
         self.password_button.clicked.connect(self._on_change_password)
-        content.addLayout(self._right_aligned(self.password_button))
+        content.addLayout(right_aligned(self.password_button))
 
         for field in (self.current_password, self.new_password, self.confirm_password):
             field.textChanged.connect(lambda _, f=field: self._set_invalid(f, False))
@@ -270,12 +204,12 @@ class ProfileScreen(QWidget):
         return section
 
     def _build_delete_section(self):
-        section, content, self.delete_banner = self._new_section(
+        section, content, self.delete_banner = new_section(
             "Delete account", "Permanently delete your account and all your data.")
 
         self.delete_button = QPushButton("Delete account", objectName="DangerButton")
         self.delete_button.clicked.connect(self._on_delete_account)
-        content.addLayout(self._right_aligned(self.delete_button))
+        content.addLayout(right_aligned(self.delete_button))
         content.addStretch()
         return section
 
@@ -307,7 +241,7 @@ class ProfileScreen(QWidget):
         uid, token = session.uid, session.id_token
         if not uid:
             return
-        self.photo_loader = TaskWorker(lambda: get_user_profile(uid, token).get("photo"))
+        self.photo_loader = BackgroundTask(lambda: get_user_profile(uid, token).get("photo"), FIREBASE_ERRORS)
         self.photo_loader.succeeded.connect(self._show_photo)
         self.photo_loader.start()
 
@@ -362,7 +296,7 @@ class ProfileScreen(QWidget):
 
     def _show_photo_message(self, text, kind):
         """Message at the top of the card (photo saved / removed / errors)."""
-        self._show_banner(self.photo_banner, text, kind)
+        show_banner(self.photo_banner, text, kind)
         self.photo_message.show()
 
     # ------------------------------------------------------------ 1. change name
@@ -372,11 +306,11 @@ class ProfileScreen(QWidget):
         last = self.last_name_input.text().strip()
         if not first:
             self._set_invalid(self.first_name_input, True)
-            self._show_banner(self.details_banner, "Please enter your first name.", "error")
+            show_banner(self.details_banner, "Please enter your first name.", "error")
             return
         if not last:
             self._set_invalid(self.last_name_input, True)
-            self._show_banner(self.details_banner, "Please enter your last name.", "error")
+            show_banner(self.details_banner, "Please enter your last name.", "error")
             return
 
         uid, token = session.uid, session.id_token     # always the newest token
@@ -388,7 +322,7 @@ class ProfileScreen(QWidget):
     def _on_name_saved(self, first, last):
         self.user["first_name"], self.user["last_name"] = first, last
         self._update_header(first, last)
-        self._show_banner(self.details_banner, "Your name was saved.", "success")
+        show_banner(self.details_banner, "Your name was saved.", "success")
         self.profile_updated.emit({"first_name": first, "last_name": last})
 
     # ------------------------------------------------------------ 2. change password
@@ -398,19 +332,19 @@ class ProfileScreen(QWidget):
         new = self.new_password.text()
         if not current:
             self._set_invalid(self.current_password, True)
-            self._show_banner(self.password_banner, "Please enter your current password.", "error")
+            show_banner(self.password_banner, "Please enter your current password.", "error")
             return
         if len(new) < 6:
             self._set_invalid(self.new_password, True)
-            self._show_banner(self.password_banner, "The new password must be at least 6 characters.", "error")
+            show_banner(self.password_banner, "The new password must be at least 6 characters.", "error")
             return
         if new != self.confirm_password.text():
             self._set_invalid(self.confirm_password, True)
-            self._show_banner(self.password_banner, "The new passwords do not match.", "error")
+            show_banner(self.password_banner, "The new passwords do not match.", "error")
             return
         if new == current:
             self._set_invalid(self.new_password, True)
-            self._show_banner(self.password_banner, "The new password is the same as the current one.", "error")
+            show_banner(self.password_banner, "The new password is the same as the current one.", "error")
             return
 
         email = self.user["email"]
@@ -431,7 +365,7 @@ class ProfileScreen(QWidget):
             "expires_in": int(result["expiresIn"]),
         }
         self.user.update(tokens)
-        self._show_banner(self.password_banner,
+        show_banner(self.password_banner,
                           "Your password was changed. Other devices were signed out.", "success")
         self.tokens_changed.emit(tokens)
 
@@ -468,10 +402,10 @@ class ProfileScreen(QWidget):
             button.setEnabled(True)
             button.setText(normal_text)
 
-        self.worker = TaskWorker(task)
+        self.worker = BackgroundTask(task, FIREBASE_ERRORS)
         self.worker.succeeded.connect(lambda result: (finish(), on_success(result)))
         self.worker.failed.connect(lambda message: (
-            finish(), self._show_banner(banner, message, "error"), banner_box and banner_box.show()))
+            finish(), show_banner(banner, message, "error"), banner_box and banner_box.show()))
         self.worker.start()
 
     @staticmethod
@@ -479,14 +413,6 @@ class ProfileScreen(QWidget):
         field.setProperty("invalid", invalid)
         field.style().unpolish(field)
         field.style().polish(field)
-
-    @staticmethod
-    def _show_banner(banner, text, kind):
-        banner.setText(text)
-        banner.setProperty("kind", kind)
-        banner.style().unpolish(banner)
-        banner.style().polish(banner)
-        banner.show()
 
 
 # =====================================================================
@@ -510,4 +436,4 @@ if __name__ == "__main__":
     window.setWindowTitle("ErgoMon - Profile")
     window.resize(1200, 800)
     window.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec_())
