@@ -1,0 +1,48 @@
+instanthmr_3d - rf
+
+accuracy: 0.856
+macro F1: 0.851
+pictures skipped (no person found): 2 ['back_bent_forward/back_bent_forward_20261125_180044_558.jpg', 'back_bent_forward/back_bent_forward_20261125_180045_203.jpg']
+
+                    precision    recall  f1-score   support
+
+      correct_pose       0.75      0.90      0.82        10
+ back_bent_forward       0.89      0.80      0.84        10
+back_bent_backward       0.77      1.00      0.87        10
+    back_bent_left       1.00      0.70      0.82        10
+   back_bent_right       1.00      0.70      0.82        10
+ neck_bent_forward       0.86      0.60      0.71        10
+neck_bent_backward       1.00      1.00      1.00        10
+    neck_bent_left       0.77      1.00      0.87        10
+   neck_bent_right       0.83      1.00      0.91        10
+
+          accuracy                           0.86        90
+         macro avg       0.87      0.86      0.85        90
+      weighted avg       0.87      0.86      0.85        90
+
+
+confusion matrix (rows = true class, columns = predicted):
+                    correct_pose  back_bent_fo  back_bent_ba  back_bent_le  back_bent_ri  neck_bent_fo  neck_bent_ba  neck_bent_le  neck_bent_ri
+correct_pose                   9             1             0             0             0             0             0             0             0
+back_bent_forward              0             8             0             0             0             1             0             0             1
+back_bent_backward             0             0            10             0             0             0             0             0             0
+back_bent_left                 0             0             0             7             0             0             0             3             0
+back_bent_right                2             0             0             0             7             0             0             0             1
+neck_bent_forward              1             0             3             0             0             6             0             0             0
+neck_bent_backward             0             0             0             0             0             0            10             0             0
+neck_bent_left                 0             0             0             0             0             0             0            10             0
+neck_bent_right                0             0             0             0             0             0             0             0            10
+
+feature importance (accuracy lost when the feature is shuffled):
+  hip_angle_3d           +0.152
+  ear_tilt_3d            +0.103
+  neck_forward_rel_3d    +0.069
+  head_pitch_3d          +0.061
+  neck_side_3d           +0.023
+  trunk_side_3d          +0.008
+  trunk_forward_3d       +0.002
+  head_forward_3d        +0.001
+  neck_forward_3d        +0.001
+  shoulder_tilt_3d       -0.004
+  neck_side_rel_3d       -0.006
+  trunk_twist_3d         -0.015

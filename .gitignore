@@ -40,3 +40,7 @@ desktop.ini
 
 # ---- Personal Claude Code context (not shared)
 CLAUDE.md
+
+# ---- Training: generated points and comparison models (rebuild with training/)
+training/output/points/
+training/output/models/

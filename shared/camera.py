@@ -7,18 +7,22 @@ Works for any camera:
      Newer virtual cameras (e.g. DroidCam 7) open only there, and Media Foundation
      numbers the cameras in a different order - so we look them up by name, not by number.
 
-Each way gets up to TRIES tries. Each try opens the camera, waits WAIT_SECONDS (1 s) and
-then needs 3 frames in a row that are less than half pure black (a real picture).
+Each way gets up to TRIES tries. Each try opens the camera and keeps reading frames for up
+to WARM_UP_SECONDS, until 3 frames in a row are less than half pure black (a real picture).
+Some cameras need a few tries (the GoPro), others need a few seconds to warm up (DroidCam).
 """
 
+import math
 import time
 
 import cv2
+import numpy as np
 from cv2_enumerate_cameras import enumerate_cameras
 from pygrabber.dshow_graph import FilterGraph
 
-TRIES = 3            # tries per way of opening (the GoPro needs a few)
-WAIT_SECONDS = 1     # wait after opening, before checking the picture
+TRIES = 3              # tries per way of opening (the GoPro needs a few)
+WARM_UP_SECONDS = 2    # in each try: keep reading frames this long, waiting for a real picture
+MIN_BAR = 0.10         # cut black side bars only if BOTH are at least 10% of the width (vertical GoPro)
 
 
 class Camera:
@@ -33,8 +37,7 @@ class Camera:
                     cap.release()
                     break                      # this way can't open it -> try the next way
                 opened_any = True
-                time.sleep(WAIT_SECONDS)       # let the camera warm up
-                if all(self._has_image(cap) for _ in range(3)):
+                if self._warm_up(cap):
                     self.cap = cap
                     return
                 cap.release()                  # no picture yet -> close and try again
@@ -53,6 +56,17 @@ class Camera:
                     yield cv2.CAP_MSMF, info.index
 
     @staticmethod
+    def _warm_up(cap):
+        """Keep reading frames (up to WARM_UP_SECONDS) until 3 in a row are real pictures.
+        A camera that is ready passes in a moment; a slow one gets the time it needs."""
+        good, deadline = 0, time.time() + WARM_UP_SECONDS
+        while time.time() < deadline:
+            good = good + 1 if Camera._has_image(cap) else 0
+            if good >= 3:
+                return True
+        return False
+
+    @staticmethod
     def _has_image(cap):
         """A real picture = less than half of it is pure black."""
         ok, frame = cap.read()
@@ -60,7 +74,7 @@ class Camera:
 
     def read(self):
         ok, frame = self.cap.read()
-        return frame if ok else None
+        return crop_black_sides(frame) if ok else None
 
     def release(self):
         if self.cap is not None:
@@ -70,6 +84,20 @@ class Camera:
 def list_cameras():
     """The names of the cameras, in DirectShow order (shown in the camera dropdown)."""
     return FilterGraph().get_input_devices()
+
+
+def crop_black_sides(frame):
+    """Cuts fully black bars on the left and right (vertical camera); any other frame stays as it is."""
+    dark = (frame[::10].max(axis=2) < 10).all(axis=0)   # every 10th row is enough, and fast
+    cols = np.where(~dark)[0]
+    if len(cols) == 0:
+        return frame
+    left, right = cols[0], frame.shape[1] - 1 - cols[-1]
+    if min(left, right) < MIN_BAR * frame.shape[1]:
+        return frame
+    bar = max(left, right) / frame.shape[1] * 100                  # widest bar, in % of the width
+    cut = int(math.ceil((bar + 0.1) * 2) / 2 / 100 * frame.shape[1])   # small margin, rounded up to 0.5% -> steady
+    return np.ascontiguousarray(frame[:, cut:frame.shape[1] - cut])   # a real copy, so Qt and OpenCV can draw on it
 
 
 if __name__ == "__main__":

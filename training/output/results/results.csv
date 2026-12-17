@@ -1,0 +1,13 @@
+setup,model,train,test,accuracy,macro_f1
+mediapipe_14,rf,810,90,0.889,0.889
+mediapipe_14,gb,810,90,0.878,0.877
+instanthmr_14,rf,808,90,0.889,0.886
+instanthmr_14,gb,808,90,0.933,0.931
+instanthmr_3d,rf,808,90,0.856,0.851
+instanthmr_3d,gb,808,90,0.889,0.887
+instanthmr_14+3d,rf,808,90,0.9,0.897
+instanthmr_14+3d,gb,808,90,0.944,0.944
+spinepose_14,rf,810,90,0.878,0.874
+spinepose_14,gb,810,90,0.911,0.909
+spinepose_19,rf,810,90,0.867,0.863
+spinepose_19,gb,810,90,0.956,0.955

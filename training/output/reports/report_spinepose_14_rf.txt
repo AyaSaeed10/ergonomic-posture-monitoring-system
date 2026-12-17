@@ -1,0 +1,50 @@
+spinepose_14 - rf
+
+accuracy: 0.878
+macro F1: 0.874
+pictures skipped (no person found): 0 []
+
+                    precision    recall  f1-score   support
+
+      correct_pose       0.71      1.00      0.83        10
+ back_bent_forward       1.00      0.70      0.82        10
+back_bent_backward       0.83      1.00      0.91        10
+    back_bent_left       1.00      1.00      1.00        10
+   back_bent_right       0.90      0.90      0.90        10
+ neck_bent_forward       0.62      0.50      0.56        10
+neck_bent_backward       1.00      1.00      1.00        10
+    neck_bent_left       0.91      1.00      0.95        10
+   neck_bent_right       1.00      0.80      0.89        10
+
+          accuracy                           0.88        90
+         macro avg       0.89      0.88      0.87        90
+      weighted avg       0.89      0.88      0.87        90
+
+
+confusion matrix (rows = true class, columns = predicted):
+                    correct_pose  back_bent_fo  back_bent_ba  back_bent_le  back_bent_ri  neck_bent_fo  neck_bent_ba  neck_bent_le  neck_bent_ri
+correct_pose                  10             0             0             0             0             0             0             0             0
+back_bent_forward              0             7             0             0             0             3             0             0             0
+back_bent_backward             0             0            10             0             0             0             0             0             0
+back_bent_left                 0             0             0            10             0             0             0             0             0
+back_bent_right                0             0             1             0             9             0             0             0             0
+neck_bent_forward              4             0             1             0             0             5             0             0             0
+neck_bent_backward             0             0             0             0             0             0            10             0             0
+neck_bent_left                 0             0             0             0             0             0             0            10             0
+neck_bent_right                0             0             0             0             1             0             0             1             8
+
+feature importance (accuracy lost when the feature is shuffled):
+  ear_shoulder_height    +0.171
+  head_pitch             +0.111
+  shoulder_gap           +0.043
+  shoulder_height_diff   +0.043
+  ear_height_diff        +0.041
+  head_forward           +0.031
+  neck_bend              +0.028
+  torso_thigh_ratio      +0.019
+  hip_angle              +0.019
+  eye_gap                +0.017
+  ear_gap                +0.014
+  back_tilt              +0.003
+  neck_tilt              +0.003
+  shoulder_forward       +0.001

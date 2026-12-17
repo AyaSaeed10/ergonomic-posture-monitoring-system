@@ -1,0 +1,13 @@
+# ErgoMon - extra libraries for TRAINING only (not shipped with the app). Python 3.14.
+# Install (training\.venv active, from the project root):
+#   pip install -r requirements.txt
+#   pip install -r training\requirements-training.txt
+#   pip install --no-deps spinepose==2.1.0      (its opencv-python would clash with opencv-contrib-python)
+# InstantHMR is not on pip: link the cloned folder once with
+#   python -c "import sysconfig; open(sysconfig.get_paths()['purelib'] + r'\instanthmr.pth', 'w').write(r'D:\PoseModelsTest\InstantHMR')"
+
+anytree==2.13.0        # SpinePose needs it
+onnx==1.23.2           # SpinePose needs it
+tqdm==4.70.2           # progress bar while extracting points
+pandas==3.1.2          # points / results tables
+matplotlib==3.11.2     # feature plots, confusion matrices

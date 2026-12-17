@@ -94,3 +94,9 @@ Pictures are saved as clean camera frames (no outline or skeleton) to
 `dataset/<class>/<class>_<date>_<time>.jpg`, for example
 `dataset/neck_bent_left/neck_bent_left_20261204_224512_301.jpg`.
 The `dataset/` folder is in `.gitignore`, so the pictures are **not** uploaded to GitHub.
+
+## Training
+
+The posture classifier is trained with the scripts in `training/`
+(separate training environment, point extraction, training, and the results it saves).
+See [`training/README.md`](training/README.md).
