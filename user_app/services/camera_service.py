@@ -17,13 +17,14 @@ class CameraService(QThread):
     error = pyqtSignal(str)            # "not_found", "busy" or "disconnected"
     opened = pyqtSignal()              # the camera opened and works
     
-    def __init__(self, index):
+    def __init__(self, index, rotation=0):
         super().__init__()
         self.index = index
+        self.rotation = rotation
         self.running = True
 
     def run(self):
-        camera = Camera(self.index)
+        camera = Camera(self.index, self.rotation)
         if camera.error:
             self.error.emit(camera.error)
             return

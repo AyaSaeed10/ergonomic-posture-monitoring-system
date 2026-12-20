@@ -22,11 +22,14 @@ from pygrabber.dshow_graph import FilterGraph
 
 TRIES = 3              # tries per way of opening (the GoPro needs a few)
 WARM_UP_SECONDS = 2    # in each try: keep reading frames this long, waiting for a real picture
+SETTLE_SECONDS = 1     # after each open, wait this long before reading frames
 MIN_BAR = 0.10         # cut black side bars only if BOTH are at least 10% of the width (vertical GoPro)
+ROTATIONS = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
 class Camera:
-    def __init__(self, index):
+    def __init__(self, index, rotation=0):
+        self.rotation = rotation          # degrees clockwise: 0, 90, 180 or 270 (e.g. a phone held upright)
         self.error = None
         self.cap = None
         opened_any = False
@@ -59,6 +62,8 @@ class Camera:
     def _warm_up(cap):
         """Keep reading frames (up to WARM_UP_SECONDS) until 3 in a row are real pictures.
         A camera that is ready passes in a moment; a slow one gets the time it needs."""
+        Camera._has_image(cap)
+        time.sleep(SETTLE_SECONDS)             # let the camera start before we judge its picture
         good, deadline = 0, time.time() + WARM_UP_SECONDS
         while time.time() < deadline:
             good = good + 1 if Camera._has_image(cap) else 0
@@ -74,7 +79,11 @@ class Camera:
 
     def read(self):
         ok, frame = self.cap.read()
-        return crop_black_sides(frame) if ok else None
+        if not ok:
+            return None
+        if self.rotation in ROTATIONS:
+            frame = cv2.rotate(frame, ROTATIONS[self.rotation])
+        return crop_black_sides(frame)
 
     def release(self):
         if self.cap is not None:
@@ -95,6 +104,8 @@ def crop_black_sides(frame):
     left, right = cols[0], frame.shape[1] - 1 - cols[-1]
     if min(left, right) < MIN_BAR * frame.shape[1]:
         return frame
+    if abs(int(left) - int(right)) > 0.02 * frame.shape[1] or max(left, right) > 0.40 * frame.shape[1]:
+        return frame                                   # not real camera bars (e.g. a hand) -> keep the full picture
     bar = max(left, right) / frame.shape[1] * 100                  # widest bar, in % of the width
     cut = int(math.ceil((bar + 0.1) * 2) / 2 / 100 * frame.shape[1])   # small margin, rounded up to 0.5% -> steady
     return np.ascontiguousarray(frame[:, cut:frame.shape[1] - cut])   # a real copy, so Qt and OpenCV can draw on it

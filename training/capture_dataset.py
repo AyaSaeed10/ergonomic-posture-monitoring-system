@@ -49,7 +49,7 @@ CLASSES = [
 ]
 ROWS = [("side", "Side view"), ("body", "Ear, shoulder, hip, knee visible"),
         ("distance", "Right distance"), ("hold", "Hold still")]
-CAMERA_ERRORS = {"not_found": "No camera found", "busy": "Camera is used by another app",
+CAMERA_ERRORS = {"not_found": "No camera found", "busy": "Unable to connect to the camera",
                  "disconnected": "Camera disconnected"}
 
 STYLE = """
@@ -169,7 +169,9 @@ class CaptureWindow(QWidget):
             self.show_camera_error("not_found")
             return
         self.video.setText("Starting camera…")
-        self.camera = CameraService(index)
+        # the rotation set with the rotate button in the app (Monitor page), for this camera
+        rotation = int(QSettings("ErgoMon", "UserApp").value(f"rotation/{self.camera_list.currentText()}", 0))
+        self.camera = CameraService(index, rotation)
         self.camera.frame_ready.connect(self.show_frame)
         self.camera.error.connect(self.show_camera_error)
         self.camera.start()

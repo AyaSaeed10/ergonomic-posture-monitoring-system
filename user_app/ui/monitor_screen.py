@@ -27,7 +27,7 @@ ICONS = {"ok": "✓", "fail": "!", "wait": "…"}
 HOLD_SECONDS = 2   # all checks must stay OK this long before Start unlocks
 CAMERA_ERRORS = {
     "not_found": "No camera found",
-    "busy": "Camera is used by another app",
+    "busy": "Unable to connect to the camera",
     "disconnected": "Camera disconnected",
 }
 
@@ -138,11 +138,16 @@ class MonitorScreen(QWidget):
         if saved >= 0:
             self.camera_list.setCurrentIndex(saved)
         self.camera_list.currentIndexChanged.connect(self.on_camera_changed)
+        self.rotate_button = QPushButton(objectName="SecondaryButton", toolTip="Rotate the picture 90°")
+        self.rotate_button.setFixedSize(36, 36)
+        self.rotate_button.setCursor(Qt.PointingHandCursor)
+        self.rotate_button.clicked.connect(self.rotate_camera)
 
         header = QHBoxLayout()
         header.addWidget(QLabel("Camera setup", objectName="PanelTitle"))
         header.addStretch()
         header.addWidget(self.camera_list)
+        header.addWidget(self.rotate_button)
         layout.addLayout(header)
         layout.addWidget(QLabel("Sit as you normally work. Place the camera at your side, 1.5–2 m away.",
                                 objectName="PanelSubtitle", wordWrap=True))
@@ -169,10 +174,12 @@ class MonitorScreen(QWidget):
     def _update_retry_icon(self, _theme_name=None):
         """Refresh icon on the Reconnect button, in the same color as its text."""
         self.retry_button.setIcon(styles.load_icon("refresh-cw", styles.theme.colors["LINK"], 16))
+        self.rotate_button.setIcon(styles.load_icon("rotate-cw", styles.theme.colors["LINK"], 16))
 
     def set_monitoring(self, running):
         """Lock the camera choice while monitoring runs."""
         self.camera_list.setEnabled(not running)
+        self.rotate_button.setEnabled(not running)
 
     def show_frame(self, frame, points):
         if self.target and points:
@@ -206,11 +213,20 @@ class MonitorScreen(QWidget):
         self.retry_button.hide()
         self.video.setText("Starting camera…")
         self.rows["camera"].set_state("wait", "Connecting…")
-        self.camera = CameraService(index)
+        self.camera = CameraService(index, self._rotation())
         self.camera.frame_ready.connect(self.show_frame)
         self.camera.opened.connect(lambda: self.rows["camera"].set_state("ok", "Connected"))
         self.camera.error.connect(self.show_camera_error)
         self.camera.start()
+
+    def _rotation(self):
+        """The saved rotation (degrees) of the chosen camera, 0 if never rotated."""
+        return int(self.settings.value(f"rotation/{self.camera_list.currentText()}", 0))
+
+    def rotate_camera(self):
+        """Turn the picture of the chosen camera 90° clockwise, remember it, restart the camera."""
+        self.settings.setValue(f"rotation/{self.camera_list.currentText()}", (self._rotation() + 90) % 360)
+        self.start_camera()
 
     def on_camera_changed(self):
         self.settings.setValue("camera", self.camera_list.currentText())
