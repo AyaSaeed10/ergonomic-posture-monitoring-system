@@ -1,7 +1,7 @@
 """
 Dataset capture - takes the pictures for the training dataset.
 
-Shows the live camera with the same camera setup checks as the Monitor screen
+Shows the live camera with the same camera setup checks as the setup screen
 (side view, ear/shoulder/hip/knee visible, right distance, hold still).
 Pick the class, then press Space: the picture is saved ONLY when all checks are OK.
 The saved picture is the clean camera frame (no outline, no skeleton, no text).
@@ -31,7 +31,7 @@ from shared.setup_checks import check
 from user_app.services.camera_service import CameraService, list_cameras
 
 DATASET = Path(__file__).resolve().parent.parent / "dataset"
-HOLD_SECONDS = 2      # same as the Monitor screen: all checks must stay OK this long
+HOLD_SECONDS = 2      # same as the setup screen: all checks must stay OK this long
 JPG_QUALITY = 95
 FLASH_MS = 350        # how long the white flash takes to fade out
 
@@ -210,7 +210,7 @@ class CaptureWindow(QWidget):
 
     # ------------------------------------------------------------ checks
     def update_checks(self, points, w, h):
-        """Same rule as the Monitor screen: all checks OK for HOLD_SECONDS = ready."""
+        """Same rule as the setup screen: all checks OK for HOLD_SECONDS = ready."""
         results = check(points, self.target, w, h)
         for name, (ok, text) in results.items():
             self._set_row(name, ok, text)

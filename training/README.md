@@ -34,12 +34,7 @@ A person folder is also supported: `dataset/<person>/<class>/...` and `dataset/_
 
 ## One-time setup: the training environment
 
-**InstantHMR first (not on pip).** Download its code once, somewhere outside the project, for example:
-```
-cd D:\PoseModelsTest
-git clone https://github.com/Naturalpad-studio/InstantHMR
-```
-Its model files download automatically from Hugging Face the first time it runs. Its weights are for non-commercial use only (`LICENSE-SAM` in that folder).
+InstantHMR's code is already in the project (`third_party/instanthmr`) and its model files are in `models/` (`instanthmr-small-fit1.onnx`, `mhr-body.onnx`). Its weights are for non-commercial use only (`third_party/instanthmr/LICENSE-SAM`).
 
 Training uses its own environment, `training\.venv` (the app's `.venv` stays clean). From the project folder,
 **not** inside the app's `.venv` (run `deactivate` first if the line starts with `(.venv)`):
@@ -50,15 +45,12 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 pip install -r training\requirements-training.txt
 pip install --no-deps spinepose==2.1.0
-python -c "import sysconfig; open(sysconfig.get_paths()['purelib'] + r'\instanthmr.pth', 'w').write(r'D:\PoseModelsTest\InstantHMR')"
 ```
 - SpinePose is installed with `--no-deps` because it asks for `opencv-python`, which clashes with `opencv-contrib-python`.
-- InstantHMR has no pip package: the last line links the folder you cloned above, `D:\PoseModelsTest\InstantHMR`,
-  so `import instanthmr` works in this environment. If you cloned it somewhere else, put that path instead.
 
 Check: this should print `ALL OK`, and the list should show only `opencv-contrib-python`:
 ```
-python -c "import mediapipe, spinepose, instanthmr, sklearn, pandas, matplotlib, cv2; print('ALL OK', cv2.__version__)"
+python -c "import mediapipe, spinepose, third_party.instanthmr, sklearn, pandas, matplotlib, cv2; print('ALL OK', cv2.__version__)"
 pip list | findstr /i opencv
 ```
 

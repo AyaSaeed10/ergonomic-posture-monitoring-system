@@ -23,7 +23,7 @@ def near_side(points):
 
 def check(points, target, w, h):
     """points: 33 (x, y, visibility) in pixels, or None if no person.
-    target: the saved target pose (fractions of the picture size).
+    target: the saved target pose (picture heights, see target_pose.load).
     Returns {"side": (ok, text), "body": (ok, text), "distance": (ok, text)}."""
     if points is None:
         return {row: (False, "No person found") for row in ("side", "body", "distance")}
@@ -42,7 +42,7 @@ def check(points, target, w, h):
 
     # distance: inside the picture, and the torso about as big as the target's
     t_shoulder, t_hip = (target[i] for i in near_side(target)[1:3])
-    target_torso = math.dist((t_shoulder[0] * w, t_shoulder[1] * h), (t_hip[0] * w, t_hip[1] * h))
+    target_torso = math.dist(t_shoulder[:2], t_hip[:2]) * h
     size = torso / target_torso
     inside = all(EDGE * w < x < (1 - EDGE) * w and EDGE * h < y < (1 - EDGE) * h for x, y, _ in (ear, shoulder, hip, knee))
     if not inside:

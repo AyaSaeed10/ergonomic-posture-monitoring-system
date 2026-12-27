@@ -39,6 +39,7 @@ from shared.pose import MODEL as MEDIAPIPE_MODEL
 ROOT = Path(__file__).resolve().parent.parent
 DATASET = ROOT / "dataset"
 POINTS = Path(__file__).resolve().parent / "output" / "points"
+INSTANTHMR_MODEL = ROOT / "models" / "instanthmr-small-fit1.onnx"   # mhr-body.onnx must be next to it
 CLASSES = ["correct_pose", "back_bent_forward", "back_bent_backward", "back_bent_left", "back_bent_right",
            "neck_bent_forward", "neck_bent_backward", "neck_bent_left", "neck_bent_right"]
 
@@ -90,9 +91,9 @@ class InstantHMR:
     columns = ("x", "y", "s", "x3d", "y3d", "z3d")
 
     def __init__(self):
-        from instanthmr import PosePipeline
+        from third_party.instanthmr import PosePipeline
         # same settings as chosen for monitoring, but without pose_filter (it smooths between video frames)
-        self.pipeline = PosePipeline("small", fit=1, device="cpu", detector="nano")
+        self.pipeline = PosePipeline(str(INSTANTHMR_MODEL), fit=1, device="cpu", detector="nano")
 
     def detect(self, frame):
         persons = self.pipeline(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)).persons

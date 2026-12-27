@@ -1,12 +1,12 @@
 """
-Monitor screen - FRONTEND (home screen after login).
+Setup screen - FRONTEND (camera setup; home screen after login).
 
 Ready state: live camera (with a camera dropdown) on the left and the setup
 checklist on the right, with the Start Monitoring button.
 The "Exercises" button (top right, always there) opens the exercises.
 
 Run this screen alone (from the project root):
-    python -m user_app.ui.monitor_screen
+    python -m user_app.ui.setup_screen
 """
 
 import sys
@@ -65,7 +65,7 @@ class CheckRow(QWidget):
 # =====================================================================
 # The screen
 # =====================================================================
-class MonitorScreen(QWidget):
+class SetupScreen(QWidget):
     start_requested = pyqtSignal()       # sent when "Start Monitoring" is clicked
     exercises_requested = pyqtSignal()   # the "Exercises" button (always there)
 
@@ -79,6 +79,9 @@ class MonitorScreen(QWidget):
         self.outline = self.target         # the target, mirrored if the user faces the other way
         self.show_skeleton = True          # Settings > "Show the skeleton" (set by the main window)
         self.all_ok_since = None           # when all checks became OK (for "Hold still")
+        self.active = True                 # False while another page is shown (the camera then only idles)
+        self.monitoring = False            # True while monitoring runs (the camera is then used by the monitoring page)
+        self.hold_facings = []             # which way the user faced in each frame while all checks were OK
         self._build_ui()
 
     # ------------------------------------------------------------ layout
@@ -138,10 +141,12 @@ class MonitorScreen(QWidget):
         if saved >= 0:
             self.camera_list.setCurrentIndex(saved)
         self.camera_list.currentIndexChanged.connect(self.on_camera_changed)
-        self.rotate_button = QPushButton(objectName="SecondaryButton", toolTip="Rotate the picture 90°")
-        self.rotate_button.setFixedSize(36, 36)
+        self.rotate_button = QPushButton(" Rotate", objectName="RotateButton", toolTip="Rotate the picture 90°")
+        self.rotate_button.setFixedHeight(36)                      # same height as the camera box
+        self.rotate_button.setIconSize(QSize(16, 16))
         self.rotate_button.setCursor(Qt.PointingHandCursor)
         self.rotate_button.clicked.connect(self.rotate_camera)
+        self.rotate_button.hide()                                  # shown only while the camera is connected
 
         header = QHBoxLayout()
         header.addWidget(QLabel("Camera setup", objectName="PanelTitle"))
@@ -155,14 +160,23 @@ class MonitorScreen(QWidget):
         self.video = QLabel("Starting camera…", objectName="CameraPlaceholder", alignment=Qt.AlignCenter)
         self.video.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         layout.addWidget(self.video, 1)
-        self.retry_button = QPushButton("  Reconnect camera", objectName="SecondaryButton")
+
+        # camera error: message + "Try again" button, centred together inside the video box
+        self.error_label = QLabel(objectName="CameraMessage", alignment=Qt.AlignCenter, wordWrap=True)
+        self.retry_button = QPushButton(" Try again", objectName="RetryButton")
         self.retry_button.setIconSize(QSize(16, 16))
-        self._update_retry_icon()
-        styles.theme.changed.connect(self._update_retry_icon)
         self.retry_button.setCursor(Qt.PointingHandCursor)
         self.retry_button.clicked.connect(lambda: self.start_camera())
+        overlay = QVBoxLayout(self.video)
+        overlay.addStretch()
+        overlay.addWidget(self.error_label)
+        overlay.addSpacing(14)
+        overlay.addWidget(self.retry_button, 0, Qt.AlignCenter)
+        overlay.addStretch()
+        self.error_label.hide()
         self.retry_button.hide()
-        layout.addWidget(self.retry_button, 0, Qt.AlignCenter)
+        self._update_retry_icon()
+        styles.theme.changed.connect(self._update_retry_icon)
         return card
 
     def _update_camera_icons(self, _theme_name=None):
@@ -172,12 +186,13 @@ class MonitorScreen(QWidget):
             self.camera_list.setItemIcon(i, icon)
 
     def _update_retry_icon(self, _theme_name=None):
-        """Refresh icon on the Reconnect button, in the same color as its text."""
+        """Icons on the Try again and Rotate buttons, in the LINK color."""
         self.retry_button.setIcon(styles.load_icon("refresh-cw", styles.theme.colors["LINK"], 16))
         self.rotate_button.setIcon(styles.load_icon("rotate-cw", styles.theme.colors["LINK"], 16))
 
     def set_monitoring(self, running):
         """Lock the camera choice while monitoring runs."""
+        self.monitoring = running
         self.camera_list.setEnabled(not running)
         self.rotate_button.setEnabled(not running)
 
@@ -210,14 +225,27 @@ class MonitorScreen(QWidget):
         if index < 0:
             self.show_camera_error("not_found")
             return
-        self.retry_button.hide()
         self.video.setText("Starting camera…")
         self.rows["camera"].set_state("wait", "Connecting…")
         self.camera = CameraService(index, self._rotation())
         self.camera.frame_ready.connect(self.show_frame)
-        self.camera.opened.connect(lambda: self.rows["camera"].set_state("ok", "Connected"))
+        self.camera.opened.connect(self.on_camera_opened)
         self.camera.error.connect(self.show_camera_error)
+        self.camera.set_mode("setup" if self.active else "idle")
         self.camera.start()
+
+    def on_camera_opened(self):
+        self.rows["camera"].set_state("ok", "Connected")
+        self.rotate_button.show()
+
+    def set_active(self, active):
+        """Called by the main window: True when this page is shown, False when another page is.
+        Away from this page the camera stays open but idles (no MediaPipe); back here the checks start over."""
+        self.active = active
+        if self.camera and not self.monitoring:   # while monitoring, the camera keeps running on every page
+            self.camera.set_mode("setup" if active else "idle")
+            if not active:
+                self.reset_checks()   # Start locked; the 2 s hold starts again when the user comes back
 
     def _rotation(self):
         """The saved rotation (degrees) of the chosen camera, 0 if never rotated."""
@@ -239,13 +267,19 @@ class MonitorScreen(QWidget):
             self.camera.error.disconnect()
             self.camera.stop()
             self.camera = None
+        self.rotate_button.hide()
+        self.error_label.hide()
+        self.retry_button.hide()
         self.video.setText("Camera off")
         self.reset_checks()
 
     def show_camera_error(self, error):
-        self.video.setText(CAMERA_ERRORS[error])
-        self.rows["camera"].set_state("fail", CAMERA_ERRORS[error])
+        self.video.setText("")                     # the message is shown by error_label, above the button
+        self.error_label.setText(CAMERA_ERRORS[error])
+        self.error_label.show()
         self.retry_button.show()
+        self.rotate_button.hide()
+        self.rows["camera"].set_state("fail", CAMERA_ERRORS[error])
         self.reset_checks()
 
     def update_checks(self, points, w, h):
@@ -256,8 +290,11 @@ class MonitorScreen(QWidget):
         all_ok = all(ok for ok, _ in results.values())
         if not all_ok:
             self.all_ok_since = None
-        elif self.all_ok_since is None:
-            self.all_ok_since = time.time()
+            self.hold_facings = []
+        else:
+            if self.all_ok_since is None:
+                self.all_ok_since = time.time()
+            self.hold_facings.append(target_pose.facing(points))
         ready = self.all_ok_since is not None and time.time() - self.all_ok_since >= HOLD_SECONDS
         if ready:
             self.rows["hold"].set_state("ok", "Ready")
@@ -270,9 +307,15 @@ class MonitorScreen(QWidget):
     def reset_checks(self):
         """Back to waiting (camera stopped or failed): Start is locked again."""
         self.all_ok_since = None
+        self.hold_facings = []
         self.start_button.setEnabled(False)
         for name in ("side", "body", "distance", "hold"):
             self.rows[name].set_state("wait", "Waiting for the camera")
+
+    def facing_right(self):
+        """True if the user faced the right of the picture in most frames of the hold (camera on the user's right).
+        The model was trained on users facing left, so monitoring then mirrors each frame."""
+        return sum(self.hold_facings) > 0
 
     def _build_checklist_panel(self):
         panel = QFrame(objectName="GlassPanel")
@@ -324,7 +367,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     styles.theme.apply()
     window = GlowBackground()
-    screen = MonitorScreen()
+    screen = SetupScreen()
     screen.start_camera()
     app.aboutToQuit.connect(screen.stop_camera)
     screen.start_requested.connect(lambda: print("Start Monitoring clicked"))
@@ -332,7 +375,7 @@ if __name__ == "__main__":
     layout = QVBoxLayout(window)
     layout.setContentsMargins(24, 24, 24, 24)
     layout.addWidget(screen)
-    window.setWindowTitle("ErgoMon - Monitor")
+    window.setWindowTitle("ErgoMon - Setup")
     window.resize(1200, 800)
     window.show()
     sys.exit(app.exec_())

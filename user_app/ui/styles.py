@@ -348,7 +348,7 @@ QToolTip {{
     font-size: 12px;
 }}
 
-/* ---------- monitor screen ---------- */
+/* ---------- setup screen ---------- */
 #PanelTitle {{ font-family: "Sora"; font-size: 18px; font-weight: 700; }}
 #PanelSubtitle {{ font-size: 13px; color: {c["MUTED"]}; }}
 #CheckTitle {{ font-size: 14px; font-weight: 600; }}
@@ -381,6 +381,41 @@ QToolTip {{
 #CameraSelect:hover {{ border-color: {c["INPUT_BORDER_HOVER"]}; }}
 #CameraSelect:focus, #CameraSelect:on {{ border-color: {c["PRIMARY_START"]}; background: {c["INPUT_FOCUS_BG"]}; }}
 #CameraSelect:disabled {{ color: {c["MUTED"]}; border-color: {c["BORDER"]}; }}
+/* "Rotate" next to the camera box: same look and height (36px) as the box */
+#RotateButton {{
+    background: {c["INPUT_BG"]};
+    border: 1px solid {c["INPUT_BORDER"]};
+    border-radius: 12px;
+    padding: 0 14px;
+    color: {c["TEXT"]};
+    font-size: 13px;
+    font-weight: 600;
+}}
+#RotateButton:hover {{ border-color: {c["INPUT_BORDER_HOVER"]}; background: {c["HOVER_BG"]}; }}
+#RotateButton:disabled {{ color: {c["MUTED"]}; border-color: {c["BORDER"]}; }}
+/* camera error inside the video box: message + "Try again" pill */
+/* monitoring screen */
+#LiveBadge {{ color: {c["ERROR"]}; font-size: 12px; font-weight: 700; letter-spacing: 1px; }}
+#StatusCard {{ border-radius: 16px; background: {c["BORDER"]}; border: 1px solid {c["BORDER"]}; }}
+#StatusCard[state="good"] {{ background: {c["SUCCESS_BG"]}; border-color: {c["SUCCESS_BORDER"]}; }}
+#StatusCard[state="bad"] {{ background: {c["WARNING_BG"]}; border-color: {c["WARNING_BORDER"]}; }}
+#StatusCaption {{ background: transparent; font-size: 12px; font-weight: 600; color: {c["MUTED"]}; }}
+#StatusText {{ background: transparent; font-family: "Sora"; font-size: 22px; font-weight: 700; color: {c["MUTED"]}; }}
+#StatusCard[state="good"] #StatusText {{ color: {c["SUCCESS"]}; }}
+#StatusCard[state="bad"] #StatusText {{ color: {c["WARNING"]}; }}
+#SessionTimer {{ font-family: "Sora"; font-size: 28px; font-weight: 700; color: {c["TEXT"]}; }}
+#CameraMessage {{ background: transparent; color: {c["MUTED"]}; font-size: 14px; }}
+#RetryButton {{
+    background: {c["LINK_HOVER_BG"]};
+    color: {c["LINK"]};
+    border: 1px solid transparent;
+    border-radius: 20px;
+    min-height: 38px;   /* + border = 40px */
+    padding: 0 22px;
+    font-size: 14px;
+    font-weight: 600;
+}}
+#RetryButton:hover {{ border-color: {c["LINK"]}; color: {c["LINK_HOVER"]}; }}
 #CameraSelect::drop-down {{ border: none; width: 24px; }}
 #CameraSelect QAbstractItemView {{
     background: {c["POPUP_BG"]};

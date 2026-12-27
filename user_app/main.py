@@ -12,6 +12,7 @@ import ctypes
 import sys
 from pathlib import Path
 
+import onnxruntime  # noqa: F401 - must be loaded before PyQt5, else Windows crashes (monitoring uses it)
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
@@ -25,7 +26,8 @@ from user_app.ui.exercise_player import ExercisePlayer
 from user_app.ui.exercises_screen import ExercisesScreen
 from user_app.ui.help_screen import HelpScreen
 from user_app.ui.login_screen import LoginScreen
-from user_app.ui.monitor_screen import MonitorScreen
+from user_app.ui.monitoring_screen import MonitoringScreen
+from user_app.ui.setup_screen import SetupScreen
 from user_app.ui.profile_screen import ProfileScreen
 from user_app.ui.register_screen import RegisterScreen
 from user_app.ui.settings_screen import SettingsScreen
@@ -88,9 +90,12 @@ class MainWindow(QMainWindow):
     def _build_app_shell(self):
         """The part of the app after login: [sidebar | pages].
         Each page is a screen; the sidebar chooses which one is shown."""
-        self.monitor_screen = MonitorScreen()
-        self.monitor_screen.start_requested.connect(lambda: print("Start Monitoring clicked"))
-        self.monitor_screen.exercises_requested.connect(lambda: self.show_page("exercises"))
+        self.setup_screen = SetupScreen()
+        self.setup_screen.start_requested.connect(self.start_monitoring)
+        self.setup_screen.exercises_requested.connect(lambda: self.show_page("exercises"))
+
+        self.monitoring_screen = MonitoringScreen()
+        self.monitoring_screen.stop_requested.connect(lambda: (self.stop_monitoring(), self.show_page("monitor")))
 
         # Exercises: the library (Monitor -> Exercises) and the player (a card -> the player)
         self.exercises_screen = ExercisesScreen()
@@ -113,14 +118,15 @@ class MainWindow(QMainWindow):
         self.help_screen = HelpScreen()
 
         self.pages = QStackedWidget()
-        self.pages.addWidget(self.monitor_screen)
+        self.pages.addWidget(self.setup_screen)
+        self.pages.addWidget(self.monitoring_screen)
         self.pages.addWidget(self.profile_screen)
         self.pages.addWidget(self.settings_screen)
         self.pages.addWidget(self.help_screen)
         self.pages.addWidget(self.exercises_screen)
         self.pages.addWidget(self.exercise_player)
         self.page_by_name = {
-            "monitor": self.monitor_screen,
+            "monitor": self.setup_screen,          # the monitoring page while monitoring runs
             "profile": self.profile_screen,
             "settings": self.settings_screen,
             "help": self.help_screen,
@@ -162,7 +168,8 @@ class MainWindow(QMainWindow):
         if not self.leave_settings_then(self.close):   # unsaved settings -> ask first, close later
             event.ignore()
             return
-        self.monitor_screen.stop_camera()
+        self.stop_monitoring()
+        self.setup_screen.stop_camera()
         super().closeEvent(event)
 
     # ------------------------------------------------------------ navigation
@@ -185,7 +192,7 @@ class MainWindow(QMainWindow):
         self.open_app()
 
     def open_app(self):
-        """Open the app on the Monitor screen (after login or after "Remember me")."""
+        """Open the app on the setup screen (after login or after "Remember me")."""
         print(f"Signed in: {session.first_name or session.email} ({session.email})")
         self._enter_app_shell(guest=False)
 
@@ -203,11 +210,11 @@ class MainWindow(QMainWindow):
             user_settings.load(session.uid, session.id_token)   # once -> apply_user_settings()
         self.sidebar.set_guest(guest)
         self.sidebar.set_photo("" if guest else session.photo)   # the photo on the Profile button
-        self.monitor_screen.set_guest(guest)
+        self.setup_screen.set_guest(guest)
         # refreshed every time the app opens, so it always matches the current user (or guest)
-        self.monitor_screen.set_greeting("" if guest else session.first_name)
+        self.setup_screen.set_greeting("" if guest else session.first_name)
         self.sidebar.select_page("monitor")   # -> show_page("monitor") (through the guard)
-        self.monitor_screen.start_camera()
+        self.setup_screen.start_camera()
 
     # ------------------------------------------------------------ access guard
     def show_page(self, name):
@@ -229,13 +236,14 @@ class MainWindow(QMainWindow):
             self.sidebar.mark_active("settings")   # stay on Settings until the user answers
             return
         if name == "monitor":               # "Show the skeleton" (saved on this computer)
-            self.monitor_screen.show_skeleton = load_local()["show_skeleton"]
+            self.setup_screen.show_skeleton = load_local()["show_skeleton"]
         if name == "profile":               # always show the current user's details
             self.profile_screen.load_user(self._session_user())
         if name == "settings" and self.pages.currentWidget() is not self.settings_screen:
             self.settings_screen.load()     # opened from another page -> show the saved settings
         if name == "exercises" and not self.exercises_screen.cards:   # first time -> read them from Firestore
             self.exercises_screen.load()
+        self.setup_screen.set_active(name == "monitor")   # other pages: the camera idles (no MediaPipe)
         self.pages.setCurrentWidget(self.page_by_name[name])
         self.stack.setCurrentWidget(self.app_shell)
 
@@ -261,6 +269,35 @@ class MainWindow(QMainWindow):
             confirm_style="PrimaryButton")
         return False
 
+    # ------------------------------------------------------------ monitoring
+    def start_monitoring(self):
+        """Start was clicked: the same camera (still open) now runs the posture model,
+        and "Monitor" in the sidebar shows the monitoring page until Stop."""
+        camera = self.setup_screen.camera
+        if camera is None:
+            return
+        facing_right = self.setup_screen.facing_right()
+        self.setup_screen.set_monitoring(True)
+        camera.posture_ready.connect(self.monitoring_screen.show_posture)
+        camera.set_mode("monitoring", flip=facing_right)   # the model knows left-facing users only
+        self.monitoring_screen.set_camera_side(facing_right)
+        self.monitoring_screen.start()
+        self.page_by_name["monitor"] = self.monitoring_screen
+        self.show_page("monitor")
+
+    def stop_monitoring(self):
+        """Stop was clicked (or logout / closing the window): the camera goes back to the setup checks."""
+        if not self.setup_screen.monitoring:
+            return
+        self.monitoring_screen.stop()
+        self.setup_screen.set_monitoring(False)
+        camera = self.setup_screen.camera
+        if camera:
+            camera.posture_ready.disconnect(self.monitoring_screen.show_posture)
+            camera.set_mode("setup")
+        self.setup_screen.reset_checks()
+        self.page_by_name["monitor"] = self.setup_screen
+
     def open_exercise(self, exercise):
         """A card was clicked in the library -> open it in the player."""
         self.exercise_player.open_exercise(exercise)
@@ -277,13 +314,15 @@ class MainWindow(QMainWindow):
 
     def leave_guest(self):
         """Guest -> Login. Does NOT call session.clear(), so a saved "Remember me" token stays."""
-        self.monitor_screen.stop_camera()
+        self.stop_monitoring()
+        self.setup_screen.stop_camera()
         session.end_guest()
         self._leave_app_shell()
         self.show_login()
 
     def logout(self):
-        self.monitor_screen.stop_camera()
+        self.stop_monitoring()
+        self.setup_screen.stop_camera()
         session.clear()                     # also deletes the saved "Remember me" token
         self._leave_app_shell()
         self.show_login()
@@ -319,7 +358,7 @@ class MainWindow(QMainWindow):
     def on_profile_updated(self, names):
         """Name saved -> update the session and the "Hello, ..." greeting."""
         session.update_name(names["first_name"], names["last_name"])
-        self.monitor_screen.set_greeting(session.first_name)
+        self.setup_screen.set_greeting(session.first_name)
 
     def on_photo_changed(self, photo):
         """New photo / photo removed in the Profile screen -> remember it and show it in the sidebar."""
@@ -340,4 +379,4 @@ if __name__ == "__main__":
     styles.theme.apply()
     window = MainWindow()
     window.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec_())

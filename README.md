@@ -42,6 +42,8 @@ These steps are for Windows, starting from a freshly downloaded (cloned) copy of
    ```
    python -m user_app.main
    ```
+   The first time monitoring starts, the person detector (RF-DETR, about 366 MB) downloads once,
+   so internet is needed that first time.
 
 ## Admin app
 
@@ -63,7 +65,7 @@ python -m admin_app.seed_exercises
 ## Dataset capture tool
 
 `training/capture_dataset.py` takes the pictures for the training dataset.
-It shows the live camera with the same camera setup checks as the Monitor screen
+It shows the live camera with the same camera setup checks as the setup screen
 (side view; ear, shoulder, hip, knee visible; right distance; hold still for 2 s).
 A picture is saved **only when all checks are OK**.
 

@@ -21,10 +21,18 @@ RECORD_SECONDS = 2
 
 
 def load():
-    """33 points as (x, y, visibility), x/y as fractions of the image size; None if not recorded yet."""
+    """33 points as (x, y, visibility) in picture heights: x from the picture's centre, y from the top.
+    So the outline keeps its shape on any camera. None if not recorded yet."""
     if not FILE.exists():
         return None
-    return json.loads(FILE.read_text())["points"]
+    data = json.loads(FILE.read_text())
+    rec_w, rec_h = data["image_size"]
+    return [[(x - 0.5) * rec_w / rec_h, y, v] for x, y, v in data["points"]]
+
+
+def to_pixels(x, y, w, h):
+    """A target point -> pixels on a w x h frame."""
+    return w / 2 + x * h, y * h
 
 
 def save(samples, w, h):
@@ -42,8 +50,8 @@ def facing(points):
 
 
 def mirrored(target):
-    """The target pose flipped left-right (x -> 1 - x)."""
-    return [[round(1 - x, 4), y, v] for x, y, v in target]
+    """The target pose flipped left-right around the picture's centre (x -> -x)."""
+    return [[-x, y, v] for x, y, v in target]
 
 
 # MediaPipe point numbers of each side
@@ -61,8 +69,8 @@ def draw_outline(frame, target):
     h, w = frame.shape[:2]
     # use the side that faces the camera (the more visible one)
     side = LEFT if sum(target[i][2] for i in LEFT.values()) > sum(target[i][2] for i in RIGHT.values()) else RIGHT
-    p = {name: np.array(target[i][:2]) * (w / SCALE, h / SCALE) for name, i in side.items()}
-    p["head"] = (np.array(target[0][:2]) * (w / SCALE, h / SCALE) + p["ear"]) / 2   # between nose and ear
+    p = {name: np.array(to_pixels(*target[i][:2], w, h)) / SCALE for name, i in side.items()}
+    p["head"] = (np.array(to_pixels(*target[0][:2], w, h)) / SCALE + p["ear"]) / 2   # between nose and ear
     torso = np.linalg.norm(p["shoulder"] - p["hip"])
 
     # draw each body part as a thick bar, then take the outer border of the whole shape
@@ -95,7 +103,7 @@ if __name__ == "__main__":
             draw_outline(frame, target)
             for x, y, v in target:
                 if v > MIN_VISIBILITY:
-                    cv2.circle(frame, (int(x * w), int(y * h)), 6, (255, 0, 0), -1)
+                    cv2.circle(frame, tuple(int(c) for c in to_pixels(x, y, w, h)), 6, (255, 0, 0), -1)
         if end is None:
             text = "Press s to save, q to quit"
         elif time.time() < end:
