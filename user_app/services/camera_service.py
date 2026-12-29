@@ -7,7 +7,9 @@ between pages, and set_mode() decides what is done with each frame:
     "monitoring"  PostureClassifier (shared/classifier.py) -> posture_ready(frame, result)  the monitoring screen
     "idle"        nothing: the camera only stays open (no analysis, nothing sent)
 
-Each model is loaded the first time its mode is used. Monitoring needs onnxruntime imported BEFORE PyQt5
+MediaPipe is loaded the first time setup mode is used; the posture classifier is loaded once per app run,
+in the background when the app opens (preload_classifier), and shared by every camera.
+Monitoring needs onnxruntime imported BEFORE PyQt5
 (else Windows crashes): user_app/main.py imports it first. Also gives the screens list_cameras
 (the camera names for the dropdown).
 
@@ -16,12 +18,31 @@ because this test loads PyQt5 first):
     python -m user_app.services.camera_service [camera number]
 """
 
+import threading
+
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from shared.camera import Camera, list_cameras
 from shared.pose import Pose
 
 MODES = ("setup", "monitoring", "idle")
+_classifier = None                 # the posture classifier, loaded ONCE per app run and shared
+_classifier_lock = threading.Lock()
+
+
+def get_classifier():
+    """The shared PostureClassifier. Loads it the first time; if it is still loading, waits for it."""
+    global _classifier
+    with _classifier_lock:
+        if _classifier is None:
+            from shared.classifier import PostureClassifier
+            _classifier = PostureClassifier()
+        return _classifier
+
+
+def preload_classifier():
+    """Start loading the classifier in the background (called once when the app opens)."""
+    threading.Thread(target=get_classifier, daemon=True).start()
 
 
 class CameraService(QThread):
@@ -61,9 +82,7 @@ class CameraService(QThread):
                 pose = pose or Pose()
                 self.frame_ready.emit(frame, pose.detect(frame))
             elif self.mode == "monitoring":
-                if classifier is None:     # loaded here, so screens that never monitor never load onnxruntime
-                    from shared.classifier import PostureClassifier   # (onnxruntime must be imported before PyQt5:
-                    classifier = PostureClassifier()                  #  user_app/main.py does it; takes a few seconds)
+                classifier = classifier or get_classifier()   # shared: loaded at app start (waits if still loading)
                 self.posture_ready.emit(frame, classifier.analyze(frame, self.flip))
             # "idle": the frame is read (keeps the camera alive) and dropped
         camera.release()

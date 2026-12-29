@@ -17,6 +17,7 @@ serviceAccount*.json
 # ---- Large data (raw videos/images stay on your computer)
 data/raw/
 dataset/
+dataset_old/
 
 # ---- Build output
 build/

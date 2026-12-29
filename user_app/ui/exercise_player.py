@@ -151,11 +151,12 @@ class ExercisePlayer(QWidget):
 
         body = QHBoxLayout()
         body.setSpacing(26)
-        self.art = ExerciseArt()
+        self.art = ExerciseArt(play=True)
         self.art.setMinimumSize(240, 240)
         body.addWidget(self.art, 5)
         steps_column = QVBoxLayout()
         steps_column.setSpacing(12)
+        steps_column.setContentsMargins(0, 30, 0, 0)       # starts next to the head, not above it
         steps_column.addWidget(QLabel("Your physiotherapist's instructions", objectName="FieldLabel"))
         self.steps_box = QVBoxLayout()
         self.steps_box.setSpacing(12)

@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
     QApplication, QHBoxLayout, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from user_app.services.camera_service import preload_classifier
 from user_app.services.session import session
 from user_app.services.settings import load_local, user_settings
 from user_app.ui import styles
@@ -377,6 +378,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "brand" / "app_icon.png")))
     styles.theme.apply()
+    preload_classifier()            # load the posture models in the background, once (Start is then instant)
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())

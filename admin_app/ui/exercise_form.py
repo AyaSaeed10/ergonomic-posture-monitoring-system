@@ -25,7 +25,7 @@ class ExerciseForm(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.exercise = dict(exercise)
         self.group = exercise.get("group", "neck")
-        self.drawings = [None] + sorted(path.stem for path in ART_DIR.glob("*.png"))   # None = no drawing
+        self.drawings = [None] + sorted(path.stem for path in ART_DIR.glob("*.mp4"))   # None = no drawing
         art = exercise.get("art")
         self.art_index = self.drawings.index(art) if art in self.drawings else 0
 

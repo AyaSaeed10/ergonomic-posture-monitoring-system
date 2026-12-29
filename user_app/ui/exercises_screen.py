@@ -194,10 +194,10 @@ class ExercisesScreen(QWidget):
         while self.grid.count():                   # empty the grid (the cards themselves stay)
             self.grid.takeAt(0)
         visible = [card for card in self.cards if self.group in ("all", card.exercise["group"])]
-        for card in self.cards:
-            card.setVisible(card in visible)
         for i, card in enumerate(visible):
             self.grid.addWidget(card, i // columns, i % columns, Qt.AlignTop)
+        for card in self.cards:                    # only now: a card shown before it is in the grid opens its own window
+            card.setVisible(card in visible)
         self.count_label.setText(f"{len(visible)} exercise{'s' if len(visible) != 1 else ''}")
 
     def resizeEvent(self, event):
