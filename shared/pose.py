@@ -1,7 +1,7 @@
 """
 Pose - finds the body points with MediaPipe (PoseLandmarker, Tasks API) and smooths them.
 
-Used on the camera setup screen (user_app/ui/setup_screen.py) and in the dataset capture tool.
+Used on the camera setup screen (app/ui/setup_screen.py) and in the dataset capture tool.
 Model: models/pose_landmarker_heavy.task. Every point is smoothed with a One-Euro filter.
 
 Test alone (from the project root):

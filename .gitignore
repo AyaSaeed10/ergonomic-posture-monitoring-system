@@ -7,17 +7,14 @@ __pycache__/
 .venv/
 venv/
 
-# ---- Secrets (NEVER upload!)
-secrets/
+# ---- Secrets (the app needs none; this stops a downloaded key from being uploaded by mistake)
 *firebase*key*.json
-serviceAccount*.json
-*firebase*credentials*.json
+*firebase-adminsdk*.json
 .env
 
-# ---- Large data (raw videos/images stay on your computer)
-data/raw/
-dataset/
-dataset_old/
+# ---- Dataset pictures (stay on your computer)
+training/dataset/
+training/dataset_old/
 
 # ---- Build output
 build/

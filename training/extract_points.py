@@ -37,7 +37,7 @@ from shared.camera import crop_black_sides
 from shared.pose import MODEL as MEDIAPIPE_MODEL
 
 ROOT = Path(__file__).resolve().parent.parent
-DATASET = ROOT / "dataset"
+DATASET = Path(__file__).resolve().parent / "dataset"
 POINTS = Path(__file__).resolve().parent / "output" / "points"
 INSTANTHMR_MODEL = ROOT / "models" / "instanthmr-small-fit1.onnx"   # mhr-body.onnx must be next to it
 CLASSES = ["correct_pose", "back_bent_forward", "back_bent_backward", "back_bent_left", "back_bent_right",

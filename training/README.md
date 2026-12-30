@@ -20,17 +20,18 @@ so training and monitoring always prepare the input the same way.
 | `extract_points.py` | Step 1: runs a pose detector on every picture and saves the body points. |
 | `train.py` | Step 2: computes the features, trains and tests the models, saves the results. |
 | `requirements-training.txt` | Extra libraries for training only (not shipped with the app). |
+| `dataset/` | The pictures (only on our computers, not on GitHub). |
 | `output/` | Everything the two steps create. |
 
 ## Dataset layout
 
 ```
-dataset/<class>/<class>_<date>_<time>.jpg          training pictures
-dataset/_test/<class>/<class>_<date>_<time>.jpg    test pictures (chosen by hand before training, never trained on)
+training/dataset/<class>/<class>_<date>_<time>.jpg          training pictures
+training/dataset/_test/<class>/<class>_<date>_<time>.jpg    test pictures (chosen by hand before training, never trained on)
 ```
 The 9 classes: `correct_pose`, `back_bent_forward`, `back_bent_backward`, `back_bent_left`, `back_bent_right`,
 `neck_bent_forward`, `neck_bent_backward`, `neck_bent_left`, `neck_bent_right`.
-A person folder is also supported: `dataset/<person>/<class>/...` and `dataset/_test/<person>/<class>/...`.
+A person folder is also supported: `training/dataset/<person>/<class>/...` and `training/dataset/_test/<person>/<class>/...`.
 
 ## One-time setup: the training environment
 
@@ -64,7 +65,7 @@ python -m training.extract_points instanthmr             (only the ones you name
 Detectors: `mediapipe` (33 points), `spinepose` (37, with spine points), `instanthmr` (70, also 3D).
 Each picture is cropped first (black side bars of a vertical camera). If several people are found, the biggest is kept.
 
-Output: `output/points/points_<detector>.csv`, one row per picture:
+Output: `training/output/points/points_<detector>.csv`, one row per picture:
 `file, class, person, split, width, height, found`, then for every point `p<i>_x, p<i>_y` (pixels), `p<i>_s` (score);
 InstantHMR also `p<i>_x3d, p<i>_y3d, p<i>_z3d` (metres). `found = 0` means no person was detected (skipped in training).
 
@@ -76,7 +77,7 @@ Run it again only when the pictures or a detector change.
 python -m training.train
 ```
 Trains every setup with two models, Random Forest (`rf`) and Gradient Boosting (`gb`), on the training pictures,
-and tests them on `dataset/_test`:
+and tests them on `training/dataset/_test`:
 
 | Setup | Features |
 |---|---|

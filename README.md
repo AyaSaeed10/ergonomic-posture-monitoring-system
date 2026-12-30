@@ -6,7 +6,18 @@ The system detects neck and back posture from a side-positioned camera
 and provides feedback to help maintain healthy ergonomics.
 
 Technologies:
-Python, MediaPipe, Computer Vision, Machine Learning
+Python, PyQt5, MediaPipe, InstantHMR, scikit-learn, Firebase, Computer Vision, Machine Learning
+
+## Folders
+
+| Folder | What it is |
+|---|---|
+| `app/` | The desktop app: the pages (`ui/`, the Admin page too), the services behind them such as Firebase and the posture classifier (`services/`), and the videos, icons and fonts (`assets/`). |
+| `shared/` | The camera, body points and features code that both the app and the training use. |
+| `models/` | The model files that the app loads. |
+| `third_party/` | The code of InstantHMR, the pose model used while monitoring. |
+| `training/` | The dataset capture tool and the training of the posture classifier (not needed to run the app). |
+| `docs/` | The project book and presentation. |
 
 ## How to run
 
@@ -29,38 +40,28 @@ These steps are for Windows, starting from a freshly downloaded (cloned) copy of
    pip install -r requirements.txt
    ```
 
-4. **Add the Firebase configuration file.** It is **not in Git** (it is secret) - get it from the team.
-   Put it here: `secrets/firebase_config.json`. It looks like this:
-   ```json
-   {
-     "apiKey": "...",
-     "projectId": "..."
-   }
+4. **Run the app** from the project folder:
    ```
-
-5. **Run the app** from the project folder:
+   python -m app.main
    ```
-   python -m user_app.main
-   ```
-   The first time monitoring starts, the person detector (RF-DETR, about 366 MB) downloads once,
-   so internet is needed that first time.
+   The first time the app opens, the person detector (RF-DETR, about 366 MB) downloads once in the
+   background, so internet is needed that first time.
 
-## Admin app
+## Users and admins
 
-`admin_app/` is a separate app for the team (not for users). It has two screens:
-**Unverified accounts** (deletes accounts that never verified their email) and
-**Exercises** (show / hide, edit and delete the exercises the users see).
+Anyone can use the app with an account, or as a guest (only monitoring, exercises and help; nothing is saved).
 
-It needs the Firebase **admin key**, which is **not in Git** (it is secret) - get it from the team.
-Put it here: `secrets/firebase-admin-key.json`. Then run from the project folder:
-```
-python -m admin_app.main
-```
-To upload the exercises from `shared/exercises_data.py` to Firestore (only the ones not there yet):
-```
-python -m admin_app.seed_exercises
-```
+**Admins** also see an **Admin** page in the left bar, with two parts:
+- **Exercises:** show or hide an exercise, and edit its texts, repetitions and times.
+- **Users:** search the users, change a name or a role, delete a picture, block or unblock a user,
+  and delete an account.
 
+**The first admin** is made by hand in the Firebase console: open Firestore, then the user's document in
+`users`, change `role` to `admin`, and log in to the app again. After that, admins can make other users
+admins on the Admin page.
+
+There is no secret key in the project. The data is protected by the Firestore security rules, which are
+in the Firebase console.
 
 ## Dataset capture tool
 
@@ -93,9 +94,9 @@ python -m training.capture_dataset
 4. Press **Esc** to quit.
 
 Pictures are saved as clean camera frames (no outline or skeleton) to
-`dataset/<class>/<class>_<date>_<time>.jpg`, for example
-`dataset/neck_bent_left/neck_bent_left_20261204_224512_301.jpg`.
-The `dataset/` folder is in `.gitignore`, so the pictures are **not** uploaded to GitHub.
+`training/dataset/<class>/<class>_<date>_<time>.jpg`, for example
+`training/dataset/neck_bent_left/neck_bent_left_20261204_224512_301.jpg`.
+The `training/dataset/` folder is in `.gitignore`, so the pictures are **not** uploaded to GitHub.
 
 ## Training
 

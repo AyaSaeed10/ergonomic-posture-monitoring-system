@@ -1,0 +1,128 @@
+"""
+UserList - all the users, one under the other (the Users part of the Admin page):
+
+    [All] [Admins] [Blocked]      [Search by name or email]   12 users
+    (photo)  Dana Levi                                          [Admin]
+             dana@example.com
+
+    users = UserList()
+    users.load()        # read the users (see CardList) - only admins can
+
+A click on a card opens it (see UserCard); only one is open at a time.
+"""
+
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtWidgets import QLabel, QLineEdit, QVBoxLayout
+
+from app.services.database_service import get_users
+from app.services.session import session
+from app.ui import styles
+from app.ui.widgets.card_list import CardList
+from app.ui.widgets.confirm_overlay import ConfirmOverlay
+from app.ui.widgets.section import show_banner
+from app.ui.widgets.user_card import UserCard
+
+
+class UserList(CardList):
+    own_profile_changed = pyqtSignal(dict)   # the admin edited their own card -> their new profile
+
+    def __init__(self):
+        self.open_card = None                # the card that is open now
+        self.rows = QVBoxLayout()
+        self.rows.setSpacing(10)
+        super().__init__(lambda: get_users(session.id_token),
+                         [("admins", "Admins"), ("blocked", "Blocked")], "user", self.rows)
+        self.search_box = QLineEdit(placeholderText="Search by name or email")
+        self.search_box.setFixedWidth(270)
+        self.search_box.textChanged.connect(lambda _: self._refresh())
+        self.search_icon = self.search_box.addAction(styles.load_icon("search", styles.theme.colors["ICON"]),
+                                                     QLineEdit.LeadingPosition)
+        self.top_row.insertWidget(1, self.search_box)
+        self.banner = QLabel(objectName="Banner", wordWrap=True, textFormat=Qt.PlainText)   # "... was saved."
+        self.banner.hide()
+        self.layout().insertWidget(2, self.banner)
+        styles.theme.changed.connect(self._update_icon)
+
+    def _update_icon(self, _theme_name):
+        self.search_icon.setIcon(styles.load_icon("search", styles.theme.colors["ICON"]))
+
+    def _new_card(self, user):
+        card = UserCard(user)
+        card.clicked.connect(self._on_card_clicked)
+        card.close_requested.connect(lambda: self._open(None))
+        card.changed.connect(self._on_card_changed)
+        card.deleted.connect(self._on_card_deleted)
+        self.rows.addWidget(card)
+        return card
+
+    def _show_cards(self, users):
+        self.open_card = None                # the old cards are removed
+        self.banner.hide()
+        super()._show_cards(users)
+
+    # ------------------------------------------------------------ the open card
+    def _on_card_clicked(self, card):
+        card_to_open = None if card is self.open_card else card
+        if self.has_unsaved_changes():
+            ConfirmOverlay.ask_save(self, lambda: self._open(card_to_open))
+        else:
+            self._open(card_to_open)
+
+    def _open(self, card):
+        """Close the open card and open this one (None -> only close)."""
+        self.banner.hide()
+        if self.open_card:
+            self.open_card.set_open(False)
+        self.open_card = card
+        if card:
+            card.set_open(True)
+            QTimer.singleShot(0, self._scroll_to_open_card)      # after Qt gave the card its new height
+
+    def _scroll_to_open_card(self):
+        if self.open_card:
+            self.scroll.ensureWidgetVisible(self.open_card, 0, 0)
+
+    def _on_card_changed(self, card, message):
+        self._refresh()                      # e.g. not an admin any more -> not in "Admins"
+        show_banner(self.banner, message, "success")
+        if card.is_me:
+            self.own_profile_changed.emit(card.user)
+
+    def _on_card_deleted(self, card):
+        self._open(None)
+        self.cards.remove(card)
+        card.hide()
+        card.deleteLater()
+        self._refresh()
+        show_banner(self.banner, f"{card.name} was deleted.", "success")
+
+    # the main window asks these before the Admin page is closed (see leave_page_then)
+    def has_unsaved_changes(self):
+        return self.open_card is not None and self.open_card.has_unsaved_changes()
+
+    def save(self, then=None):
+        self.open_card.save(then)
+
+    def discard(self):
+        if self.open_card:
+            self.open_card.discard()
+
+    # ------------------------------------------------------------ search and filter
+    def _refresh(self):
+        """Show only the users that match the filter and the search."""
+        if not self.loaded:
+            return
+        visible = [card for card in self.cards if self._matches(card)]
+        for card in self.cards:
+            card.setVisible(card in visible)
+        self._show_count(len(visible))
+        self.scroll.setVisible(bool(visible))
+        self.message.show_text("No users found.")
+        self.message.setVisible(not visible)
+
+    def _matches(self, card):
+        if self.chips.value == "admins" and card.user.get("role") != "admin":
+            return False
+        if self.chips.value == "blocked" and not card.user.get("blocked"):
+            return False
+        return self.search_box.text().strip().lower() in f"{card.name} {card.email}".lower()

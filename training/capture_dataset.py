@@ -6,7 +6,7 @@ Shows the live camera with the same camera setup checks as the setup screen
 Pick the class, then press Space: the picture is saved ONLY when all checks are OK.
 The saved picture is the clean camera frame (no outline, no skeleton, no text).
 
-Pictures go to:  dataset/<class folder>/<class folder>_<date>_<time>.jpg  (in the project root)
+Pictures go to:  training/dataset/<class folder>/<class folder>_<date>_<time>.jpg
 
 Run it from the project root:
     python -m training.capture_dataset
@@ -28,9 +28,9 @@ from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QPush
 from shared import target_pose
 from shared.pose import draw_skeleton
 from shared.setup_checks import check
-from user_app.services.camera_service import CameraService, list_cameras
+from app.services.camera_service import CameraService, list_cameras
 
-DATASET = Path(__file__).resolve().parent.parent / "dataset"
+DATASET = Path(__file__).resolve().parent / "dataset"
 HOLD_SECONDS = 2      # same as the setup screen: all checks must stay OK this long
 JPG_QUALITY = 95
 FLASH_MS = 350        # how long the white flash takes to fade out
