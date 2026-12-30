@@ -10,8 +10,8 @@ Settings screen - how ErgoMon behaves: appearance, alerts, break reminders and m
   Reset to defaults: shows the defaults on the page (they are saved only with Save).
 - Appearance is shown right away when clicked (a preview); Discard brings the saved theme back.
 - has_unsaved_changes() / discard(): the main window asks "Save your changes?" before leaving.
-- Monitoring (under the buttons) belongs to THIS computer: saved on it right away
-  (QSettings), never in Firestore, and not part of Save / Reset.
+- Monitoring belongs to THIS computer: saved on it right away (QSettings), never in
+  Firestore, and not part of Save / Reset - its note says so. Save is the last thing on the page.
 Used so far: the theme and "Show the skeleton". The others wait for the monitoring part.
 
 Run this screen alone (from the project root):
@@ -73,13 +73,12 @@ class SettingsScreen(QWidget):
                               |  Every         [30 min] [45 min] [60 min]
                               |  [x] Suggest an exercise with each break
             ───────────────────────────────────────────
-            ───────────────────────────────────────────
-                              (message)  [Reset to defaults] [Save]
-            ───────────────────────────────────────────
             Monitoring        |  [ ] Start monitoring when the app opens
             (this computer)   |  [ ] Minimize to the tray instead of closing
                               |  [x] Show the skeleton on the video
-                              |  Saved on this computer only, as soon as you click.
+                              |  [ Saved right away, on this computer only (not with Save)... ]
+            ───────────────────────────────────────────
+                              (message)  [Reset to defaults] [Save]
         """
         card = QFrame(objectName="GlassPanel")
         card.setMaximumWidth(860)
@@ -98,7 +97,7 @@ class SettingsScreen(QWidget):
         layout.setContentsMargins(0, 0, 14, 0)           # room for the scroll bar
         layout.setSpacing(0)
         sections = (self._build_appearance_section, self._build_alerts_section,
-                    self._build_breaks_section, self._build_reset_row, self._build_monitoring_section)
+                    self._build_breaks_section, self._build_monitoring_section, self._build_reset_row)
         for number, build in enumerate(sections):
             if number:                                   # a line between sections, not above the first
                 add_divider(layout)
@@ -207,7 +206,9 @@ class SettingsScreen(QWidget):
         }
         for box in self.local_boxes.values():
             content.addWidget(box)
-        content.addWidget(QLabel("Saved on this computer only, as soon as you click.", objectName="FieldHint"))
+        content.addWidget(QLabel(
+            "Saved right away, on this computer only - not with Save, and Reset to defaults does not "
+            "change them. Each computer can have its own choice.", objectName="LocalNote", wordWrap=True))
         return section
 
     def _build_reset_row(self):

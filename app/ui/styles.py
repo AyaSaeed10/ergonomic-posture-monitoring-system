@@ -98,6 +98,7 @@ DARK = {
     "DANGER_HOVER": "#FF8E81",                  # delete button under the mouse (a bit lighter)
     "ART_BG": rgba(255, 255, 255, 0.05),
     "EX_CARD_BG": rgba(255, 255, 255, 0.04),   # exercise card in the library
+    "PHASE_WORK_BG": rgba(142, 154, 255, 0.14),  # the player's "do this now" card while exercising
 
 }
 
@@ -153,6 +154,7 @@ LIGHT = {
     "DANGER_HOVER": "#A93220",                  # delete button under the mouse (a bit darker)
     "ART_BG": rgba(79, 70, 229, 0.06),
     "EX_CARD_BG": rgba(255, 255, 255, 0.70),   # exercise card in the library
+    "PHASE_WORK_BG": rgba(79, 91, 224, 0.10),    # the player's "do this now" card while exercising
 }
 
 
@@ -209,6 +211,11 @@ QMainWindow, QStackedWidget, #Root {{ background: transparent; }}
 #FieldError {{ font-size: 12px; font-weight: 500; color: {c["ERROR"]}; }}
 #Hint {{ font-size: 13px; color: {c["MUTED"]}; }}
 #FieldHint {{ font-size: 12px; color: {c["MUTED"]}; }}
+#LocalNote {{                                  /* Settings: the note under Monitoring, in a box */
+    font-size: 12px; color: {c["MUTED"]};
+    background: {c["INPUT_BG"]}; border: 1px solid {c["INPUT_BORDER"]};
+    border-radius: 10px; padding: 8px 12px;
+}}
 
 QLineEdit {{
     min-height: 44px;
@@ -538,6 +545,33 @@ QToolTip {{
 }}
 #ExerciseCard:hover, #UserCard:hover {{ border-color: {c["LINK"]}; }}
 #UserCard[open="true"] {{ border-color: {c["PRIMARY_START"]}; }}
+/* the admins' message above every page (AnnouncementBar) */
+#AnnouncementBar {{
+    background: {c["LINK_HOVER_BG"]};
+    border: 1px solid {c["LINK"]};
+    border-radius: 14px;
+}}
+#AnnouncementText {{ background: transparent; font-size: 14px; font-weight: 500; color: {c["TEXT"]}; }}
+#AnnouncementBy {{ background: transparent; font-size: 12px; color: {c["MUTED"]}; }}
+#AnnouncementClose {{ background: transparent; border: none; border-radius: 8px; }}
+#AnnouncementClose:hover {{ background: {c["LINK_HOVER_BG"]}; }}
+/* one line in the Activity part of the Admin page */
+#LogRow {{
+    background: {c["EX_CARD_BG"]};
+    border: 1px solid {c["GLASS_BORDER"]};
+    border-radius: 12px;
+}}
+#LogTime {{ background: transparent; font-size: 12px; color: {c["MUTED"]}; }}
+#LogWho {{ background: transparent; font-size: 13px; font-weight: 600; color: {c["TEXT"]}; }}
+#LogWhat {{ background: transparent; font-size: 13px; color: {c["TEXT"]}; }}
+/* the summary tiles above the users list (Admin page) */
+#StatTile {{
+    background: {c["EX_CARD_BG"]};
+    border: 1px solid {c["GLASS_BORDER"]};
+    border-radius: 14px;
+}}
+#StatValue {{ background: transparent; font-family: "Sora"; font-size: 22px; font-weight: 700; color: {c["TEXT"]}; }}
+#StatLabel {{ background: transparent; font-size: 12px; color: {c["MUTED"]}; }}
 /* the buttons in an open user card: the same as everywhere, only smaller */
 #UserCard #PrimaryButton, #UserCard #DangerButton, #UserCard #TextButton {{
     min-height: 36px; border-radius: 11px; padding: 0 16px; font-size: 13px;
@@ -613,6 +647,20 @@ QToolTip {{
 #Chip:hover {{ color: {c["TEXT"]}; }}
 #Chip[active="true"] {{ background: {c["LINK"]}; border-color: {c["LINK"]}; color: {c["ICON_ACTIVE"]}; }}
 #ExerciseStep {{ font-size: 14px; color: {c["TEXT"]}; }}
+#PhaseCard {{
+    background: {c["ART_BG"]};
+    border: 1px solid {c["GLASS_BORDER"]};
+    border-radius: 16px;
+}}
+#PhaseCard[kind="work"] {{ background: {c["PHASE_WORK_BG"]}; border: 1.5px solid {c["LINK"]}; }}
+#PhaseEyebrow {{
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+    color: {c["MUTED"]}; background: transparent;
+}}
+#PhaseEyebrow[kind="work"] {{ color: {c["LINK"]}; }}
+#PhaseTitle {{ font-size: 20px; font-weight: 700; color: {c["TEXT"]}; background: transparent; }}
+#PhaseHint {{ font-size: 13px; color: {c["MUTED"]}; background: transparent; }}
+#PhaseNext {{ font-size: 12px; color: {c["MUTED"]}; }}
 #TextBox, #TextBoxTitle {{
     background: {c["INPUT_BG"]}; color: {c["TEXT"]};
     border: 1px solid {c["INPUT_BORDER"]}; border-radius: 12px;
@@ -764,4 +812,4 @@ class ThemeManager(QObject):
             self.apply()
 
 
-theme = ThemeManager()
+theme = ThemeManager()

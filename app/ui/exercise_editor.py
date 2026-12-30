@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
     QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
+from app.services import admin_log
 from app.services.background_task import BackgroundTask
 from app.services.database_service import get_exercise, update_exercise
 from app.services.exercises_data import GROUPS, dose_text
@@ -366,6 +367,7 @@ class ExerciseEditor(QWidget):
     def _on_saved(self, changes, then):
         self._set_saving(False)
         self._show({**self.exercise, **changes})
+        admin_log.record(f"edited the exercise ({', '.join(changes)})", self.exercise.get("title", ""))
         self.exercise_saved.emit(self.exercise)
         then()
 

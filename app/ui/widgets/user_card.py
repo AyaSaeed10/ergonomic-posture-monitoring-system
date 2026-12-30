@@ -4,10 +4,12 @@ UserCard - one user in the Users part of the Admin page. A click opens it, so th
     (photo)  Dana Levi                          Joined 12 Nov 2026  [User]  v
              dana@example.com
     [First name]  [Last name]                                [ User | Admin ]
-    [Delete picture] [Block user] [Delete account]           [Cancel]  [Save]
+    [Delete picture] [Reset password] [Block user] [Delete account]   [Cancel]  [Save]
 
 - Name, role and picture are saved together, by Save. The role switch asks "Are you sure?" before it moves.
 - Block and Delete ask too, and then work right away.
+- Reset password asks, then Firebase emails the user a link to choose a new password
+  (for a user who can't log in; the admin never sees or sets the password).
 - Admins can't change their own role, or block or delete themselves here (the Firestore rules refuse it too).
 """
 
@@ -16,6 +18,8 @@ from datetime import datetime
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
+from app.services import admin_log
+from app.services.auth_service import send_password_reset_email
 from app.services.background_task import BackgroundTask
 from app.services.database_service import delete_user, update_user
 from app.services.session import session
@@ -32,6 +36,7 @@ class UserCard(QFrame):
     close_requested = pyqtSignal()       # Cancel, or saved
     changed = pyqtSignal(object, str)    # this card + a message: the user was changed in Firestore
     deleted = pyqtSignal(object)         # this card: the user was deleted from Firestore
+    notice = pyqtSignal(str)             # a message for the list, nothing in Firestore changed
 
     def __init__(self, user):
         super().__init__(objectName="UserCard")
@@ -113,6 +118,7 @@ class UserCard(QFrame):
         layout.addLayout(fields)
 
         self.photo_button = self._new_button("Delete picture", "SecondaryButton", self._on_delete_photo)
+        self.reset_button = self._new_button("Reset password", "SecondaryButton", self._on_reset_password)
         self.block_button = self._new_button("", "BlockButton", self._on_block)
         self.delete_button = self._new_button("Delete account", "DangerButton", self._on_delete)
         self.cancel_button = self._new_button("Cancel", "TextButton", lambda: (self.discard(), self.close_requested.emit()))
@@ -120,7 +126,7 @@ class UserCard(QFrame):
         self.save_button.setMinimumWidth(110)
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
-        for button in (self.photo_button, self.block_button, self.delete_button):
+        for button in (self.photo_button, self.reset_button, self.block_button, self.delete_button):
             buttons.addWidget(button)
         buttons.addStretch()
         buttons.addWidget(self.cancel_button)
@@ -260,6 +266,14 @@ class UserCard(QFrame):
                   lambda: self._on_saved(changes, then))
 
     def _on_saved(self, changes, then):
+        target = f"{self.name} ({self.email})"            # the name before the change
+        if "role" in changes:
+            admin_log.record("made an admin" if changes["role"] == "admin" else "removed from the admins", target)
+        if "first_name" in changes or "last_name" in changes:
+            new_name = " ".join(changes.get(part, self.user.get(part, "")) for part in ("first_name", "last_name"))
+            admin_log.record(f"renamed to {new_name.strip()}", target)
+        if "photo" in changes:
+            admin_log.record("deleted the picture of", target)
         self.user.update(changes)
         self.discard()                       # the new values are the saved ones now
         self.close_requested.emit()
@@ -284,10 +298,25 @@ class UserCard(QFrame):
                                "Unblock user", on_confirm=send, confirm_style="PrimaryButton")
 
     def _on_blocked(self, blocked):
+        admin_log.record("blocked" if blocked else "unblocked", f"{self.name} ({self.email})")
         self.user["blocked"] = blocked
         self.blocked_tag.setVisible(blocked)
         self._show_block_button()            # the other changes stay in the fields until Save
         self.changed.emit(self, f"{self.name} was {'blocked' if blocked else 'unblocked'}.")
+
+    def _on_reset_password(self):
+        ConfirmOverlay.ask(
+            self, f"Send {self.name} a password reset email?",
+            f"{self.email} will get a link to choose a new password. "
+            "The current password keeps working until it is changed.",
+            "Send email", confirm_style="PrimaryButton",
+            on_confirm=lambda _: self._run(self.reset_button, "Sending…",
+                                           lambda uid, token: send_password_reset_email(self.email),
+                                           self._on_reset_sent))
+
+    def _on_reset_sent(self):
+        admin_log.record("sent a password reset email to", f"{self.name} ({self.email})")
+        self.notice.emit(f"We sent a password reset link to {self.email}.")
 
     def _on_delete(self):
         ConfirmOverlay.ask(
@@ -296,7 +325,11 @@ class UserCard(QFrame):
             "Delete account",
             on_confirm=lambda _: self._run(self.delete_button, "Deleting…",
                                            lambda uid, token: delete_user(uid, token, by_admin=True),
-                                           lambda: self.deleted.emit(self)))
+                                           self._on_deleted))
+
+    def _on_deleted(self):
+        admin_log.record("deleted the account of", f"{self.name} ({self.email})")
+        self.deleted.emit(self)
 
     # ------------------------------------------------------------ helpers
     def _run(self, button, busy_text, task, on_success):

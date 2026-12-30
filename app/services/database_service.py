@@ -5,7 +5,11 @@ Database service - reads and writes Firestore through its REST API (requests).
 - users/{uid}/settings/preferences: the user's settings (only those that differ from the defaults)
 - exercises/:  the exercise catalog (everyone reads it, only admins change it)
 - deleted/{uid}: accounts deleted by an admin whose login still has to be deleted (empty documents)
+- config/announcement: a message the admins show to everyone (everyone reads it, only admins write it)
+- admin_log/: one document for every change an admin made (only admins add and read; nobody changes them)
 """
+
+import uuid
 
 import requests
 from datetime import datetime, timezone
@@ -257,3 +261,76 @@ def update_user(uid, id_token, changes):
     """Change some fields of another user, e.g. {"role": "admin"} or {"photo": None}.
     Only admins can, and not their own role (Firestore rules)."""
     _update_document(f"users/{uid}", id_token, changes)
+
+
+# =====================================================================
+# Announcement (Admin page -> a message at the top of the app for everyone)
+# =====================================================================
+def get_announcement():
+    """The announcement: {"text", "updated_by", "updated_at"}, or {} when there is none.
+    No login needed - guests see it too."""
+    response = requests.get(f"{FIRESTORE_URL}/config/announcement")
+    if response.status_code == 404:
+        return {}
+    if not response.ok:
+        raise Exception(response.json()["error"]["status"])
+    return _read_fields(response.json())
+
+
+def save_announcement(admin_uid, admin_name, id_token, text):
+    """Publish this text for everyone (text "" -> no announcement), and write it in the admin log,
+    in ONE request: both or nothing. Only admins can (Firestore rules)."""
+    documents = FIRESTORE_URL.split("/v1/")[1]            # projects/.../documents
+    writes = [
+        {"update": {"name": f"{documents}/config/announcement",
+                    "fields": {"text": _write_value(text), "updated_by": _write_value(admin_name)}},
+         # the time is set by Firestore itself, so it is always right
+         "updateTransforms": [{"fieldPath": "updated_at", "setToServerValue": "REQUEST_TIME"}]},
+        _log_write(admin_uid, admin_name, "published an announcement" if text else "removed the announcement",
+                   text),
+    ]
+    _commit(writes, id_token)
+
+
+# =====================================================================
+# Admin log (Admin page -> Activity): who changed what, and when
+# =====================================================================
+def add_admin_log(admin_uid, admin_name, id_token, action, target=""):
+    """Write one line, e.g. action "blocked", target "Dana Levi (dana@example.com)"."""
+    _commit([_log_write(admin_uid, admin_name, action, target)], id_token)
+
+
+def get_admin_log(id_token, limit=100):
+    """The newest lines first. Only admins can (Firestore rules)."""
+    query = {"structuredQuery": {
+        "from": [{"collectionId": "admin_log"}],
+        "orderBy": [{"field": {"fieldPath": "at"}, "direction": "DESCENDING"}],
+        "limit": limit,
+    }}
+    response = requests.post(f"{FIRESTORE_URL}:runQuery", json=query,
+                             headers={"Authorization": f"Bearer {id_token}"})
+    result = response.json()
+    if not response.ok:
+        error = result[0]["error"] if isinstance(result, list) else result["error"]
+        raise Exception(error["status"])
+    return [_read_fields(row["document"]) for row in result if "document" in row]
+
+
+def _log_write(admin_uid, admin_name, action, target):
+    """A NEW log document (a random name; "exists: False" = it may only be created, never replaced)."""
+    documents = FIRESTORE_URL.split("/v1/")[1]
+    fields = {"admin_uid": admin_uid, "admin_name": admin_name, "action": action, "target": target}
+    return {
+        "update": {"name": f"{documents}/admin_log/{uuid.uuid4().hex}",
+                   "fields": {name: _write_value(value) for name, value in fields.items()}},
+        "updateTransforms": [{"fieldPath": "at", "setToServerValue": "REQUEST_TIME"}],
+        "currentDocument": {"exists": False},
+    }
+
+
+def _commit(writes, id_token):
+    """Send several writes in one request (Firestore does all of them or none)."""
+    response = requests.post(f"{FIRESTORE_URL}:commit", json={"writes": writes},
+                             headers={"Authorization": f"Bearer {id_token}"})
+    if not response.ok:
+        raise Exception(response.json()["error"]["status"])

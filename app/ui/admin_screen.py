@@ -1,12 +1,14 @@
 """
 Admin screen - FRONTEND: the page where admins manage the app (only admins can open it).
 
-Two big tabs at the top switch between its parts:
+Big tabs at the top switch between its parts:
 - Exercises: all of them as cards (also the hidden ones). The button on a card shows or
   hides the exercise for all users; it is saved in Firestore right away. Clicking the card
   sends `exercise_selected` (main.py then opens the exercise editor).
 - Users: everyone who has a profile, with search and filters. A click on a card opens it:
   edit the name, role and picture, block or delete the user (see UserCard).
+- Announcement: one short message at the top of the app, for everyone (see AnnouncementEditor).
+- Activity: who changed what on this page, newest first (see ActivityLog).
 
 Every time the page is opened, load() reads the user's role from Firestore again:
 still an admin -> the page is shown; not an admin any more -> a message is shown
@@ -23,10 +25,13 @@ import sys
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QApplication, QFrame, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
+from app.services import admin_log
 from app.services.background_task import BackgroundTask
 from app.services.database_service import get_exercises, get_user_profile, update_exercise
 from app.services.session import session
 from app.ui import styles
+from app.ui.widgets.activity_log import ActivityLog
+from app.ui.widgets.announcement_editor import AnnouncementEditor
 from app.ui.widgets.exercise_card import AdminExerciseCard
 from app.ui.widgets.exercise_library import ExerciseLibrary
 from app.ui.widgets.glow_background import GlowBackground
@@ -41,6 +46,7 @@ class AdminScreen(QWidget):
     exercise_selected = pyqtSignal(dict)   # a card was clicked -> edit this exercise
     exercises_changed = pyqtSignal()  # an exercise was changed -> the Exercises page must reload
     own_profile_changed = pyqtSignal(dict)   # the admin edited their own card in Users
+    announcement_changed = pyqtSignal()      # published / removed -> main.py reads the bar again
 
     def __init__(self):
         super().__init__()
@@ -68,12 +74,18 @@ class AdminScreen(QWidget):
         # the tabs and the part that is open
         self.users = UserList()
         self.users.own_profile_changed.connect(self.own_profile_changed.emit)
-        self.pages = {"exercises": self._build_exercises(), "users": self.users}
+        self.announcement = AnnouncementEditor()
+        self.announcement.published.connect(self.announcement_changed.emit)
+        self.activity = ActivityLog()
+        self.pages = {"exercises": self._build_exercises(), "users": self.users,
+                      "announcement": self.announcement, "activity": self.activity}
         self.stack = QStackedWidget()
         for page in self.pages.values():
             self.stack.addWidget(page)
         self.tabs = PageTabs([("exercises", "dumbbell", "Exercises", "Show, hide and edit"),
-                              ("users", "users", "Users", "Accounts and admins")], selected="exercises")
+                              ("users", "users", "Users", "Accounts and admins"),
+                              ("announcement", "megaphone", "Announcement", "A message for everyone"),
+                              ("activity", "history", "Activity", "Who changed what")], selected="exercises")
         self.tabs.changed.connect(self._on_tab_changed)
         self.content = QWidget()
         content = QVBoxLayout(self.content)
@@ -107,20 +119,24 @@ class AdminScreen(QWidget):
         self._load_open_part()
 
     def _load_open_part(self):
-        """Each part is read from Firestore only when it is opened."""
-        part = self.users if self.tabs.value == "users" else self.library
-        if not part.loaded:
+        """Each part is read from Firestore only when it is opened (Activity: every time - it changes)."""
+        part = self.library if self.tabs.value == "exercises" else self.pages[self.tabs.value]
+        if not part.loaded or part is self.activity:
             part.load()
 
     # ------------------------------------------------------------ unsaved changes (a user's card)
     def has_unsaved_changes(self):
-        return self.users.has_unsaved_changes()
+        return self.users.has_unsaved_changes() or self.announcement.has_unsaved_changes()
 
     def save(self, then=None):
-        self.users.save(then)
+        if self.users.has_unsaved_changes():
+            self.users.save(then)
+        else:
+            self.announcement.publish(then)
 
     def discard(self):
         self.users.discard()
+        self.announcement.discard()
 
     # ------------------------------------------------------------ is this user still an admin?
     def load(self):
@@ -142,7 +158,7 @@ class AdminScreen(QWidget):
         if role == "admin":
             self.message.hide()
             self.content.show()
-            self.library.loaded = self.users.loaded = False    # read everything again
+            self.library.loaded = self.users.loaded = self.announcement.loaded = False   # read everything again
             self._load_open_part()
         else:
             self.message.show_text("You are not an admin any more.")
@@ -173,6 +189,9 @@ class AdminScreen(QWidget):
 
     def _on_visibility_saved(self, exercise_id, active):
         self._update_card(exercise_id, active)
+        titles = [card.exercise.get("title", exercise_id) for card in self.library.cards
+                  if card.exercise["id"] == exercise_id]
+        admin_log.record("showed the exercise" if active else "hid the exercise", titles[0] if titles else exercise_id)
         self.exercises_changed.emit()
 
     def _on_visibility_failed(self, exercise_id, active, text):

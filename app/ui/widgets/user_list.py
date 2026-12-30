@@ -1,6 +1,7 @@
 """
 UserList - all the users, one under the other (the Users part of the Admin page):
 
+    [ 12 users ] [ 2 new this week ] [ 2 admins ] [ 1 blocked ]      (summary, of all the users)
     [All] [Admins] [Blocked]      [Search by name or email]   12 users
     (photo)  Dana Levi                                          [Admin]
              dana@example.com
@@ -11,8 +12,10 @@ UserList - all the users, one under the other (the Users part of the Admin page)
 A click on a card opens it (see UserCard); only one is open at a time.
 """
 
+from datetime import datetime, timedelta, timezone
+
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtWidgets import QLabel, QLineEdit, QVBoxLayout
+from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
 from app.services.database_service import get_users
 from app.services.session import session
@@ -41,7 +44,48 @@ class UserList(CardList):
         self.banner = QLabel(objectName="Banner", wordWrap=True, textFormat=Qt.PlainText)   # "... was saved."
         self.banner.hide()
         self.layout().insertWidget(2, self.banner)
+        self.layout().insertLayout(0, self._build_summary())
+        self.layout().insertSpacing(1, 18)
         styles.theme.changed.connect(self._update_icon)
+
+    def _build_summary(self):
+        """Four small tiles: how many users, new this week, admins, blocked."""
+        self.summary = {}                    # name -> (number label, text label)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        for name in ("users", "new", "admins", "blocked"):
+            tile = QFrame(objectName="StatTile")
+            number = QLabel("–", objectName="StatValue")
+            text = QLabel("", objectName="StatLabel")
+            column = QVBoxLayout(tile)
+            column.setContentsMargins(16, 10, 16, 10)
+            column.setSpacing(0)
+            column.addWidget(number)
+            column.addWidget(text)
+            row.addWidget(tile, 1)
+            self.summary[name] = (number, text)
+        return row
+
+    def _update_summary(self):
+        """Count all the users (not only the ones the filter shows)."""
+        week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+        users = [card.user for card in self.cards]
+        counts = {
+            "users": (len(users), "user", "users"),
+            "new": (sum(1 for user in users if self._joined_after(user, week_ago)),
+                    "new this week", "new this week"),
+            "admins": (sum(1 for user in users if user.get("role") == "admin"), "admin", "admins"),
+            "blocked": (sum(1 for user in users if user.get("blocked")), "blocked", "blocked"),
+        }
+        for name, (count, one, many) in counts.items():
+            number, text = self.summary[name]
+            number.setText(str(count))
+            text.setText(one if count == 1 else many)
+
+    @staticmethod
+    def _joined_after(user, moment):
+        created_at = user.get("created_at")  # e.g. "2026-11-12T10:20:30Z"
+        return bool(created_at) and datetime.fromisoformat(created_at) >= moment
 
     def _update_icon(self, _theme_name):
         self.search_icon.setIcon(styles.load_icon("search", styles.theme.colors["ICON"]))
@@ -52,6 +96,7 @@ class UserList(CardList):
         card.close_requested.connect(lambda: self._open(None))
         card.changed.connect(self._on_card_changed)
         card.deleted.connect(self._on_card_deleted)
+        card.notice.connect(lambda message: show_banner(self.banner, message, "success"))
         self.rows.addWidget(card)
         return card
 
@@ -112,6 +157,7 @@ class UserList(CardList):
         """Show only the users that match the filter and the search."""
         if not self.loaded:
             return
+        self._update_summary()
         visible = [card for card in self.cards if self._matches(card)]
         for card in self.cards:
             card.setVisible(card in visible)
