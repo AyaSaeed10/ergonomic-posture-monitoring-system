@@ -5,6 +5,8 @@ The clips are app/assets/exercises/<name>.mp4. A video can't be transparent, so 
 has two halves: the colors on top and the transparency mask below. One clip fits both themes.
 The exercise player plays it (play=True); the library cards show one still frame on a soft
 rounded tile, saved as <name>_still.png (faster than opening the video).
+The player can also play only a part of the clip and stay on its last frame (play_part), or
+stay on one frame (show_moment), so the clip follows the exercise's timer.
 No clip -> the "person-standing" icon instead.
 
 Run alone (from the project root):
@@ -38,6 +40,7 @@ class ExerciseArt(QFrame):
         self.paused = False                                # stopped by the user (the button in the exercise editor)
         self.clip = None                                   # the open video (None = no clip)
         self.frame = QImage()                              # the clip's current frame
+        self.stop_frame = None                             # play_part / show_moment: stay here (None = loop)
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.PreciseTimer)
         self.timer.timeout.connect(self._next_frame)
@@ -53,6 +56,7 @@ class ExerciseArt(QFrame):
         """Show another exercise's clip (art = the file name without .mp4, or None)."""
         self.timer.stop()
         self.paused = False                                # a new clip starts playing
+        self.stop_frame = None
         self.clip, self.frame = None, QImage()
         clip_path = ART_DIR / f"{art}.mp4"
         still_path = ART_DIR / f"{art}_still.png"
@@ -77,8 +81,43 @@ class ExerciseArt(QFrame):
         elif self.clip:
             self.timer.start(FRAME_MS)
 
+    def play_part(self, start, end):
+        """Play the clip from `start` to `end` (seconds) once, then stay on the last frame."""
+        if not self.clip:
+            return
+        self.clip.set(cv2.CAP_PROP_POS_FRAMES, int(start * 1000 / FRAME_MS))
+        self.stop_frame = int(end * 1000 / FRAME_MS)
+        self._next_frame()
+        if self.isVisible() and not self.paused:
+            self.timer.start(FRAME_MS)
+
+    def show_moment(self, seconds):
+        """Stay on the clip's frame at `seconds`."""
+        if not self.clip:
+            return
+        self.timer.stop()
+        self.stop_frame = None
+        self.clip.set(cv2.CAP_PROP_POS_FRAMES, int(seconds * 1000 / FRAME_MS))
+        self._next_frame()
+        self.stop_frame = int(self.clip.get(cv2.CAP_PROP_POS_FRAMES))
+
+    def play_loop(self):
+        """Play the clip again and again from where it is (the normal way)."""
+        self.stop_frame = None
+        if self.clip and self.isVisible() and not self.paused:
+            self.timer.start(FRAME_MS)
+
+    def freeze(self):
+        """Stay on the frame that is shown now."""
+        self.timer.stop()
+        if self.clip:
+            self.stop_frame = int(self.clip.get(cv2.CAP_PROP_POS_FRAMES))
+
     def _next_frame(self):
         """Read the clip's next frame (after the last one: start again)."""
+        if self.stop_frame is not None and self.clip.get(cv2.CAP_PROP_POS_FRAMES) >= self.stop_frame:
+            self.timer.stop()                              # the end of the part -> stay on this frame
+            return
         ok, picture = self.clip.read()
         if not ok:
             self.clip.set(cv2.CAP_PROP_POS_FRAMES, 0)
