@@ -4,6 +4,7 @@ Login screen - FRONTEND.
 Checks email + password with Firebase (app/services/auth_service.py), blocks accounts whose
 email is not verified yet, then reads the user's profile from Firestore
 (app/services/database_service.py) - and creates it on the first verified login.
+Not verified yet -> a "Resend verification email" button appears under the message.
 
 Run this screen alone (from the project root):
     python -m app.ui.login_screen
@@ -16,7 +17,9 @@ from PyQt5.QtWidgets import (
     QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
-from app.services.auth_service import delete_account, is_email_verified, login, send_password_reset_email
+from app.services.auth_service import (
+    delete_account, is_email_verified, login, send_password_reset_email, send_verification_email,
+)
 from app.services.database_service import create_user_profile, get_user_profile, is_deleted, remove_from_deleted
 from app.services.session import session
 from app.ui import styles
@@ -39,6 +42,7 @@ FIREBASE_ERRORS = {
     "ACCOUNT_BLOCKED": BLOCKED_MESSAGE,
     "ACCOUNT_DELETED": "Your account was deleted. You can register again.",
 }
+NOT_VERIFIED_MESSAGE = FIREBASE_ERRORS["EMAIL_NOT_VERIFIED"]   # this message also shows the Resend button
 
 
 # =====================================================================
@@ -129,6 +133,35 @@ class ResetPasswordWorker(QThread):
                 self.failed.emit(FIREBASE_ERRORS.get(code, f"Could not send the email: {error}"))
 
 
+class ResendVerificationWorker(QThread):
+    """Logs in again (the email is not verified, so the app keeps no token) and asks
+    Firebase to send a new verification email."""
+    succeeded = pyqtSignal()
+    failed = pyqtSignal(str)
+
+    def __init__(self, email, password):
+        super().__init__()
+        self.email = email
+        self.password = password
+
+    def run(self):
+        try:
+            result = login(self.email, self.password)
+            if is_email_verified(result["idToken"]):
+                self.failed.emit("Your email is already verified - you can log in.")
+                return
+            send_verification_email(result["idToken"])
+            self.succeeded.emit()
+        except Exception as error:
+            code = str(error).split(" ")[0]
+            if "ConnectionError" in type(error).__name__ or "Max retries" in str(error):
+                self.failed.emit("No internet connection. Please check your network.")
+            elif code == "TOO_MANY_ATTEMPTS_TRY_LATER":
+                self.failed.emit("We already sent you a few emails. Please wait a few minutes and try again.")
+            else:
+                self.failed.emit(FIREBASE_ERRORS.get(code, f"Could not send the email: {error}"))
+
+
 # =====================================================================
 # The screen
 # =====================================================================
@@ -143,6 +176,7 @@ class LoginScreen(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.worker = None
         self.reset_worker = None
+        self.resend_worker = None
         self._build_ui()
 
     # ------------------------------------------------------------ layout
@@ -203,6 +237,12 @@ class LoginScreen(QWidget):
         self.banner.setMinimumHeight(40)
         self.banner.hide()
         layout.addWidget(self.banner)
+        # only after "Please verify your email first"
+        self.resend_button = QPushButton("Resend verification email", objectName="TextButton")
+        self.resend_button.setCursor(Qt.PointingHandCursor)
+        self.resend_button.clicked.connect(self._on_resend_verification)
+        self.resend_button.hide()
+        layout.addWidget(self.resend_button)
         layout.addSpacing(12)
 
         self.email_input, self.email_error = self._add_field(layout, "Email")
@@ -257,6 +297,15 @@ class LoginScreen(QWidget):
         self._show_banner("Check your email and click the verification link, then log in.", "success")
         self.password_input.setFocus()
 
+    def show_new_password_sent(self, email):
+        """Called from Register after the new-password email was sent: fill the email, the user
+        sets the new password from the email and types it here."""
+        self.reset()
+        self.email_input.setText(email)
+        self._show_banner("Open the email we sent you (check the spam folder too) and set a new password. "
+                          "Then log in here with it.", "success")
+        self.password_input.setFocus()
+
     def show_message(self, text, kind="error"):
         """Show a message at the top of the form (e.g. "Your session expired...")."""
         self._show_banner(text, kind)
@@ -274,6 +323,7 @@ class LoginScreen(QWidget):
             self._set_invalid(field, False)   # clearing also hides the password again
         self.remember_me.setChecked(False)
         self.banner.hide()
+        self.resend_button.hide()
         self._set_loading(False)
         self.guest_button.setEnabled(True)
 
@@ -296,6 +346,7 @@ class LoginScreen(QWidget):
         return ok
 
     def _show_banner(self, text, kind):
+        self.resend_button.hide()            # a new message -> the old button is not relevant
         self.banner.setText(text)
         self.banner.setProperty("kind", kind)
         self.banner.style().unpolish(self.banner)
@@ -308,6 +359,7 @@ class LoginScreen(QWidget):
 
     def _on_submit(self):
         self.banner.hide()
+        self.resend_button.hide()
         if not self._validate():
             return
         self._set_loading(True)
@@ -326,10 +378,38 @@ class LoginScreen(QWidget):
     def _on_failure(self, message):
         self._set_loading(False)
         self._show_banner(message, "error")
+        if message == NOT_VERIFIED_MESSAGE:
+            self.resend_button.show()
+
+    # ------------------------------------------------------------ resend verification email
+    def _on_resend_verification(self):
+        email, password = self.email_input.text().strip(), self.password_input.text()
+        if not self._validate():
+            return
+        self.resend_button.setEnabled(False)
+        self.resend_button.setText("Sending...")
+        self.resend_worker = ResendVerificationWorker(email, password)
+        self.resend_worker.succeeded.connect(lambda: self._on_resend_done(email))
+        self.resend_worker.failed.connect(self._on_resend_failed)
+        self.resend_worker.start()
+
+    def _on_resend_done(self, email):
+        self._restore_resend_button()
+        self._show_banner(f"We sent a new verification email to {email}. "
+                          "Click the link in it (check the spam folder too), then log in.", "success")
+
+    def _on_resend_failed(self, message):
+        self._restore_resend_button()
+        self._show_banner(message, "error")
+
+    def _restore_resend_button(self):
+        self.resend_button.setEnabled(True)
+        self.resend_button.setText("Resend verification email")
 
     # ------------------------------------------------------------ forgot password
     def _on_forgot_password(self):
         self.banner.hide()
+        self.resend_button.hide()
         email = self.email_input.text().strip()
         if not email:
             self._set_invalid(self.email_input, True, "Enter your email first, then click 'Forgot password?'")
