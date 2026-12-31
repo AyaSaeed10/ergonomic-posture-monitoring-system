@@ -26,6 +26,25 @@ from app.ui import styles
 from app.ui.brand_panel import build_brand_panel
 from app.ui.widgets.floating_field import FloatingField
 from app.ui.widgets.glow_background import GlowBackground
+from app.ui.widgets.help_bubble import HelpBubble
+
+VERIFY_HELP = ("<p style='line-height:130%'>"                  # the "?" after "Verification email sent"
+               "<b>What now?</b><br>"
+               "Open the email and click the link in it,<br>"
+               "then come back and log in.<br><br>"
+               "<b>Can't find it?</b><br>"
+               "Check the Junk / Spam folder.<br>"
+               "It can take up to 5 minutes to arrive.</p>")
+
+RESET_HELP = ("<p style='line-height:130%'>"                   # the "?" after "Password reset email sent"
+              "<b>What now?</b><br>"
+              "Open the email, click the link in it and<br>"
+              "set a new password. Then log in with it.<br><br>"
+              "<b>Can't find it?</b><br>"
+              "Check the Junk / Spam folder.<br>"
+              "It can take up to 5 minutes to arrive.<br>"
+              "Still nothing? No account uses this email -<br>"
+              "check the spelling or create a new account.</p>")
 
 BLOCKED_MESSAGE = "Your account is blocked."
 
@@ -197,10 +216,11 @@ class LoginScreen(QWidget):
 
         # brand message on the left, directly on the background
         brand = build_brand_panel()
-        brand.setFixedSize(416, 700)
+        brand.setFixedSize(416, 676)
 
         # [stretch | brand | gap | card | stretch] -> both stay centered in the window
         root = QHBoxLayout(self)
+        root.setContentsMargins(0, 74, 0, 10)      # top: room for the light / dark button
         root.addStretch()
         root.addWidget(brand, 0, Qt.AlignVCenter)
         root.addSpacing(64)
@@ -237,6 +257,7 @@ class LoginScreen(QWidget):
         self.banner.setMinimumHeight(40)
         self.banner.hide()
         layout.addWidget(self.banner)
+        self.help_bubble = HelpBubble(self.banner)  # "?" after "Verification email sent"
         # only after "Please verify your email first"
         self.resend_button = QPushButton("Resend verification email", objectName="TextButton")
         self.resend_button.setCursor(Qt.PointingHandCursor)
@@ -294,16 +315,7 @@ class LoginScreen(QWidget):
         """Called right after registration: fill the email and show a green message."""
         self.reset()
         self.email_input.setText(email)
-        self._show_banner("Check your email and click the verification link, then log in.", "success")
-        self.password_input.setFocus()
-
-    def show_new_password_sent(self, email):
-        """Called from Register after the new-password email was sent: fill the email, the user
-        sets the new password from the email and types it here."""
-        self.reset()
-        self.email_input.setText(email)
-        self._show_banner("Open the email we sent you (check the spam folder too) and set a new password. "
-                          "Then log in here with it.", "success")
+        self._show_banner(f"Verification email sent to {email}", "success", VERIFY_HELP)
         self.password_input.setFocus()
 
     def show_message(self, text, kind="error"):
@@ -345,8 +357,9 @@ class LoginScreen(QWidget):
             ok = False
         return ok
 
-    def _show_banner(self, text, kind):
+    def _show_banner(self, text, kind, help_text=None):
         self.resend_button.hide()            # a new message -> the old button is not relevant
+        self.help_bubble.set_help(help_text)
         self.banner.setText(text)
         self.banner.setProperty("kind", kind)
         self.banner.style().unpolish(self.banner)
@@ -395,8 +408,7 @@ class LoginScreen(QWidget):
 
     def _on_resend_done(self, email):
         self._restore_resend_button()
-        self._show_banner(f"We sent a new verification email to {email}. "
-                          "Click the link in it (check the spam folder too), then log in.", "success")
+        self._show_banner(f"Verification email sent to {email}", "success", VERIFY_HELP)
 
     def _on_resend_failed(self, message):
         self._restore_resend_button()
@@ -424,9 +436,8 @@ class LoginScreen(QWidget):
 
     def _on_reset_done(self, email):
         self._restore_forgot_button()
-        self._show_banner(
-            f"If an account exists for {email}, we sent a password reset link. "
-            "Check your inbox (and spam folder).", "success")
+        self._show_banner(f"Password reset email sent to {email} (if it has an account)",
+                          "success", RESET_HELP)
 
     def _on_reset_failed(self, message):
         self._restore_forgot_button()

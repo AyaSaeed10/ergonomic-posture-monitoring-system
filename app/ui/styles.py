@@ -317,6 +317,9 @@ QProgressBar {{
 #Banner[kind="success"] {{
     background: {c["SUCCESS_BG"]}; color: {c["SUCCESS"]}; border: 1px solid {c["SUCCESS_BORDER"]};
 }}
+#HelpBubble {{ background: {c["LINK"]}; color: white; border: none; border-radius: 10px;
+               font-size: 12px; font-weight: 700; padding: 0; }}
+#HelpBubble:hover {{ background: {c["PRIMARY_START"]}; }}
 
 /* ---------- theme switch button (top-right corner, small glass pill) ---------- */
 #ThemeToggle {{
@@ -438,6 +441,19 @@ QToolTip {{
 #Dropdown QAbstractItemView::item {{ min-height: 32px; padding: 0 8px; border-radius: 8px; }}
 #Dropdown QAbstractItemView::item:hover {{ background: {c["HOVER_BG"]}; }}
 #Dropdown QAbstractItemView::item:selected {{ background: {c["PRIMARY_START"]}; color: white; }}
+
+/* right-click menu of text fields (Copy, Paste, ...) - same look as the dropdown list */
+QMenu {{
+    background: {c["POPUP_BG"]};
+    border: 1px solid {c["GLASS_BORDER"]};
+    padding: 4px;
+    color: {c["TEXT"]};
+    font-size: 13px;
+}}
+QMenu::item {{ min-height: 28px; padding: 0 24px 0 12px; border-radius: 6px; }}
+QMenu::item:selected {{ background: {c["HOVER_BG"]}; }}
+QMenu::item:disabled {{ color: {c["DISABLED_TEXT"]}; }}
+QMenu::separator {{ height: 1px; background: {c["GLASS_BORDER"]}; margin: 4px 6px; }}
 
 /* ---------- danger button (delete) - ERROR used only for its meaning ---------- */
 #DangerButton {{

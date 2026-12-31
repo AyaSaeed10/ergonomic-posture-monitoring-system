@@ -7,8 +7,9 @@ it calls app/services/auth_service.py (which talks to Firebase):
   2. set_display_name()        - keeps the name until the email is verified
   3. send_verification_email() - Firebase emails a verification link
 The Firestore profile is created later, on the first VERIFIED login.
-Email already registered -> a button sends a link to set a new password, then the screen moves
-to Login with the email filled in (the user types only the new password there).
+Email already in use (verified or not - no password check here) -> a message with a small "?"
+that explains what to do if the email is yours but someone else registered with it.
+Lost the verification email -> Login has "Resend verification email".
 
 Run this screen alone (from the project root):
     python -m app.ui.register_screen
@@ -17,31 +18,38 @@ Run this screen alone (from the project root):
 import re
 import sys
 
-from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
     QApplication, QFrame, QHBoxLayout,
     QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget,
 )
 
 from app.services.auth_service import (
-    delete_account, is_email_verified, login, register,
-    send_verification_email, set_display_name,
+    delete_account, register, send_verification_email, set_display_name,
 )
 from app.ui import styles
 from app.ui.brand_panel import build_brand_panel
-from app.ui.login_screen import ResetPasswordWorker
 from app.ui.widgets.floating_field import FloatingField
 from app.ui.widgets.glow_background import GlowBackground
+from app.ui.widgets.help_bubble import HelpBubble
 
 # Firebase error codes -> friendly messages for the user
 FIREBASE_ERRORS = {
-    "EMAIL_EXISTS": "This email is already registered. Log in, or set a new password if you forgot it.",
+    "EMAIL_EXISTS": "This email is already in use. Log in, or set a new password if you forgot it.",
     "INVALID_EMAIL": "The email address is not valid.",
     "WEAK_PASSWORD": "Password must be at least 6 characters.",
     "TOO_MANY_ATTEMPTS_TRY_LATER": "Too many attempts. Please try again later.",
 }
 
-EMAIL_EXISTS_MESSAGE = FIREBASE_ERRORS["EMAIL_EXISTS"]   # this message also shows the new-password button
+EMAIL_EXISTS_MESSAGE = FIREBASE_ERRORS["EMAIL_EXISTS"]   # this message also shows the "?" (EMAIL_HELP)
+EMAIL_HELP = ("<p style='line-height:130%'>"                   # rich text, short lines
+              "<b>Never used this email here?</b><br>"
+              "Someone may have typed it by mistake.<br>"
+              "Nobody can use the account without<br>"
+              "the link sent to your email.<br><br>"
+              "<b>To take it over:</b><br>"
+              "Log in &rarr; <i>Forgot password?</i>, set your<br>"
+              "password, then edit or delete it in Profile.</p>")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -61,8 +69,8 @@ class RegisterWorker(QThread):
 
     def run(self):
         try:
-            # Step 1: create the account (or reuse an unverified one - see below)
-            user = self._create_or_reuse_account()
+            # Step 1: create the account (Firebase refuses an email in use: EMAIL_EXISTS)
+            user = register(self.email, self.password)
             try:
             # Step 2: keep the name in Authentication until the email is verified
             # spaces INSIDE each name become no-break spaces (they look the same),
@@ -85,21 +93,6 @@ class RegisterWorker(QThread):
             else:
                 self.failed.emit(FIREBASE_ERRORS.get(code, f"Registration failed: {error}"))
 
-    def _create_or_reuse_account(self):
-        """Create a new account. If the email already exists but was never verified
-        and the password matches, reuse it (the user just needs a new email)."""
-        try:
-            return register(self.email, self.password)
-        except Exception as error:
-            if str(error) != "EMAIL_EXISTS":
-                raise
-            try:
-                user = login(self.email, self.password)
-            except Exception:
-                raise error from None      # different password -> someone else's account
-            if is_email_verified(user["idToken"]):
-                raise error                # a real, verified account -> "already registered"
-            return user                    # unverified account with the same password -> reuse it
 
 # =====================================================================
 # The screen
@@ -107,14 +100,12 @@ class RegisterWorker(QThread):
 class RegisterScreen(QWidget):
     registered = pyqtSignal(str)    # sent after a successful registration (with the email)
     go_to_login = pyqtSignal()      # sent when "I already have an account" is clicked
-    new_password_sent = pyqtSignal(str)   # sent after the new-password email was sent (with the email)
 
     def __init__(self):
         super().__init__()
         self.setObjectName("Root")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.worker = None
-        self.reset_worker = None
         self._build_ui()
         # when the theme changes, repaint the password strength bar in the new colors
         styles.theme.changed.connect(lambda _: self._update_strength(self.password_input.text()))
@@ -123,7 +114,7 @@ class RegisterScreen(QWidget):
     def _build_ui(self):
         # glass card on the right holds the form
         card = QFrame(objectName="GlassPanel")
-        card.setFixedSize(460, 710)
+        card.setFixedSize(460, 676)
         styles.add_glass_shadow(card)
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(0, 0, 0, 0)
@@ -131,10 +122,11 @@ class RegisterScreen(QWidget):
 
         # brand message on the left, directly on the background
         brand = build_brand_panel()
-        brand.setFixedSize(416, 700)
+        brand.setFixedSize(416, 676)
 
         # [stretch | brand | gap | card | stretch] -> both stay centered in the window
         root = QHBoxLayout(self)
+        root.setContentsMargins(0, 74, 0, 10)      # top: room for the light / dark button
         root.addStretch()
         root.addWidget(brand, 0, Qt.AlignVCenter)
         root.addSpacing(64)
@@ -144,7 +136,7 @@ class RegisterScreen(QWidget):
     def _build_form(self):
         form = QWidget()
         layout = QVBoxLayout(form)
-        layout.setContentsMargins(56, 30, 56, 24)
+        layout.setContentsMargins(56, 20, 56, 16)
         layout.setSpacing(0)
 
         layout.addWidget(QLabel("Create your account", objectName="Title"))
@@ -156,12 +148,8 @@ class RegisterScreen(QWidget):
         self.banner.setMinimumHeight(40)
         self.banner.hide()
         layout.addWidget(self.banner)
-        # only after "This email is already registered"
-        self.new_password_button = QPushButton("Send me a link to set a new password", objectName="TextButton")
-        self.new_password_button.setCursor(Qt.PointingHandCursor)
-        self.new_password_button.clicked.connect(self._on_new_password)
-        self.new_password_button.hide()
-        layout.addWidget(self.new_password_button)
+        # "?" in the bottom right corner of the message, only after "This email is already in use"
+        self.help_bubble = HelpBubble(self.banner)  # "?" after "already in use"
         layout.addSpacing(12)
 
         # "Name" heading + First name / Last name side by side, each with its own error
@@ -282,7 +270,7 @@ class RegisterScreen(QWidget):
         return ok
 
     def _show_banner(self, text, kind):
-        self.new_password_button.hide()      # a new message -> the old button is not relevant
+        self.help_bubble.set_help(EMAIL_HELP if text == EMAIL_EXISTS_MESSAGE else None)
         self.banner.setText(text)
         self.banner.setProperty("kind", kind)
         self.banner.style().unpolish(self.banner)
@@ -295,7 +283,6 @@ class RegisterScreen(QWidget):
 
     def _on_submit(self):
         self.banner.hide()
-        self.new_password_button.hide()
         if not self._validate():
             return
         self._set_loading(True)
@@ -311,43 +298,11 @@ class RegisterScreen(QWidget):
 
     def _on_success(self, user):
         self._set_loading(False)
-        email = self.email_input.text().strip()
-        self._show_banner(f"We sent a verification email to {email}. Taking you to log in...", "success")
-        self.submit_button.setEnabled(False)
-        # wait 2.5 seconds so the user can read the message, then tell the main window
-        QTimer.singleShot(2500, lambda: self.registered.emit(email))
+        self.registered.emit(self.email_input.text().strip())   # Login shows "Verification email sent"
 
     def _on_failure(self, message):
         self._set_loading(False)
         self._show_banner(message, "error")
-        if message == EMAIL_EXISTS_MESSAGE:
-            self.new_password_button.show()
-
-    # ------------------------------------------------------------ set a new password
-    def _on_new_password(self):
-        email = self.email_input.text().strip()
-        self.new_password_button.setEnabled(False)
-        self.new_password_button.setText("Sending...")
-        self.reset_worker = ResetPasswordWorker(email)
-        self.reset_worker.succeeded.connect(lambda: self._on_new_password_sent(email))
-        self.reset_worker.failed.connect(self._on_new_password_failed)
-        self.reset_worker.start()
-
-    def _on_new_password_sent(self, email):
-        self._restore_new_password_button()
-        self._show_banner(f"We sent a link to {email} to set a new password. Taking you to log in...",
-                          "success")
-        self.submit_button.setEnabled(False)
-        # wait 2.5 seconds so the user can read the message, then tell the main window
-        QTimer.singleShot(2500, lambda: self.new_password_sent.emit(email))
-
-    def _on_new_password_failed(self, message):
-        self._restore_new_password_button()
-        self._show_banner(message, "error")
-
-    def _restore_new_password_button(self):
-        self.new_password_button.setEnabled(True)
-        self.new_password_button.setText("Send me a link to set a new password")
 
     def reset(self):
         """Clear the form (called by the main window when leaving this screen)."""
@@ -355,7 +310,6 @@ class RegisterScreen(QWidget):
             field.clear()
             self._set_invalid(field, False)   # clearing also hides the passwords again
         self.banner.hide()
-        self.new_password_button.hide()
         self._set_loading(False)
 
 

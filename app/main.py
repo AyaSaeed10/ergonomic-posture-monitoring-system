@@ -68,7 +68,6 @@ class MainWindow(QMainWindow):
         self.login_screen.go_to_register.connect(self.show_register)
         self.register_screen.go_to_login.connect(self.show_login)
         self.register_screen.registered.connect(self.after_register)
-        self.register_screen.new_password_sent.connect(self.after_new_password)
         self.login_screen.logged_in.connect(self.after_login)
         self.login_screen.continue_as_guest.connect(self.open_guest)
 
@@ -204,12 +203,6 @@ class MainWindow(QMainWindow):
         """Registration succeeded -> go to Login with the email already filled in."""
         self.register_screen.reset()
         self.login_screen.show_account_created(email)
-        self.stack.setCurrentWidget(self.login_screen)
-
-    def after_new_password(self, email):
-        """Register sent the new-password email -> go to Login with the email already filled in."""
-        self.register_screen.reset()
-        self.login_screen.show_new_password_sent(email)
         self.stack.setCurrentWidget(self.login_screen)
 
     def after_login(self, user):
