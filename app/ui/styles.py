@@ -290,6 +290,8 @@ QProgressBar {{
 #SecondaryButton:disabled {{ background: {c["DISABLED_BG"]}; color: {c["DISABLED_TEXT"]}; border-color: transparent; }}
 
 /* plain text button (e.g. "Forgot password?"): soft rounded fill only on hover */
+QPushButton:focus {{ outline: none; }}   /* no dotted focus box (e.g. after Log in turns off) */
+
 #TextButton {{
     background: transparent;
     color: {c["MUTED"]};
@@ -322,7 +324,7 @@ QProgressBar {{
 #HelpBubble:hover {{ background: {c["PRIMARY_START"]}; }}
 
 /* ---------- theme switch button (top-right corner, small glass pill) ---------- */
-#ThemeToggle {{
+#ThemeToggle, #BackButton {{          /* small glass pills: light/dark mode, back buttons */
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                                 stop:0 {c["GLASS_TOP"]}, stop:1 {c["GLASS_BOTTOM"]});
     color: {c["TEXT"]};
@@ -334,7 +336,7 @@ QProgressBar {{
     font-size: 13px;
     font-weight: 600;
 }}
-#ThemeToggle:hover {{ border-color: {c["PRIMARY_START"]}; }}
+#ThemeToggle:hover, #BackButton:hover {{ border-color: {c["PRIMARY_START"]}; }}
 
 /* ---------- sidebar (after login) ---------- */
 #SidebarLogo {{
@@ -441,6 +443,15 @@ QToolTip {{
 #Dropdown QAbstractItemView::item {{ min-height: 32px; padding: 0 8px; border-radius: 8px; }}
 #Dropdown QAbstractItemView::item:hover {{ background: {c["HOVER_BG"]}; }}
 #Dropdown QAbstractItemView::item:selected {{ background: {c["PRIMARY_START"]}; color: white; }}
+#EmailList {{                       /* saved emails under the Login Email box */
+    background: {c["POPUP_BG"]};
+    border: 1px solid {c["GLASS_BORDER"]};
+    outline: none;
+    color: {c["TEXT"]};
+    font-size: 14px;
+}}
+#EmailList::item {{ padding: 0 36px 0 10px; border-radius: 8px; }}
+#EmailList::item:hover, #EmailList::item:selected {{ background: {c["HOVER_BG"]}; color: {c["TEXT"]}; }}
 
 /* right-click menu of text fields (Copy, Paste, ...) - same look as the dropdown list */
 QMenu {{

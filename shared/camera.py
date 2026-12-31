@@ -10,6 +10,8 @@ Works for any camera:
 Each way gets up to TRIES tries. Each try opens the camera and keeps reading frames for up
 to WARM_UP_SECONDS, until 3 frames in a row are less than half pure black (a real picture).
 Some cameras need a few tries (the GoPro), others need a few seconds to warm up (DroidCam).
+Opening can be cancelled (`cancelled`, e.g. the user signs out or picks another camera while it opens):
+it is checked between tries and while waiting, so the camera closes within about a second.
 """
 
 import math
@@ -28,19 +30,23 @@ ROTATIONS = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_9
 
 
 class Camera:
-    def __init__(self, index, rotation=0):
+    def __init__(self, index, rotation=0, cancelled=lambda: False):
         self.rotation = rotation          # degrees clockwise: 0, 90, 180 or 270 (e.g. a phone held upright)
+        self.cancelled = cancelled        # returns True when opening should stop
         self.error = None
         self.cap = None
         opened_any = False
         for backend, backend_index in self._candidates(index):
             for _ in range(TRIES):
+                if cancelled():
+                    self.error = "cancelled"
+                    return
                 cap = cv2.VideoCapture(backend_index, backend)
                 if not cap.isOpened():
                     cap.release()
                     break                      # this way can't open it -> try the next way
                 opened_any = True
-                if self._warm_up(cap):
+                if self._warm_up(cap) and not cancelled():
                     self.cap = cap
                     return
                 cap.release()                  # no picture yet -> close and try again
@@ -58,14 +64,15 @@ class Camera:
                 if info.name.strip().lower() == wanted:
                     yield cv2.CAP_MSMF, info.index
 
-    @staticmethod
-    def _warm_up(cap):
+    def _warm_up(self, cap):
         """Keep reading frames (up to WARM_UP_SECONDS) until 3 in a row are real pictures.
         A camera that is ready passes in a moment; a slow one gets the time it needs."""
         Camera._has_image(cap)
-        time.sleep(SETTLE_SECONDS)             # let the camera start before we judge its picture
+        settle_end = time.time() + SETTLE_SECONDS   # let the camera start before we judge its picture
+        while time.time() < settle_end and not self.cancelled():
+            time.sleep(0.05)
         good, deadline = 0, time.time() + WARM_UP_SECONDS
-        while time.time() < deadline:
+        while time.time() < deadline and not self.cancelled():
             good = good + 1 if Camera._has_image(cap) else 0
             if good >= 3:
                 return True

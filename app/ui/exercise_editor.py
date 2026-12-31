@@ -57,7 +57,7 @@ class StepRow(QWidget):
 
 
 class ExerciseEditor(QWidget):
-    back_requested = pyqtSignal()            # "All exercises", Cancel, or saved -> back to the cards
+    back_requested = pyqtSignal()            # "Back to Admin", Cancel, or saved -> back to the cards
     exercise_saved = pyqtSignal(dict)        # the exercise with the new values
 
     def __init__(self):
@@ -75,7 +75,7 @@ class ExerciseEditor(QWidget):
 
     # ------------------------------------------------------------ layout
     def _build_ui(self):
-        self.back_button = QPushButton("  All exercises", objectName="TextButton")
+        self.back_button = QPushButton("  Back to Admin", objectName="BackButton")
         self.back_button.setCursor(Qt.PointingHandCursor)
         self.back_button.setIconSize(QSize(16, 16))
         self.back_button.clicked.connect(self.back_requested.emit)
@@ -231,7 +231,7 @@ class ExerciseEditor(QWidget):
 
     def _update_icons(self):
         colors = styles.theme.colors
-        self.back_button.setIcon(styles.load_icon("arrow-left", colors["TEXT"]))
+        self.back_button.setIcon(styles.load_icon("arrow-left", colors["LINK"]))
         for row in self.rows:
             row.remove_button.setIcon(styles.load_icon("x", colors["MUTED"]))
         self.play_button.setIcon(styles.load_icon("play" if self.art.paused else "pause", colors["LINK"]))

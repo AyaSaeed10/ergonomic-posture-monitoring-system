@@ -24,6 +24,7 @@ from app.services.database_service import create_user_profile, get_user_profile,
 from app.services.session import session
 from app.ui import styles
 from app.ui.brand_panel import build_brand_panel
+from app.ui.widgets import email_history
 from app.ui.widgets.floating_field import FloatingField
 from app.ui.widgets.glow_background import GlowBackground
 from app.ui.widgets.help_bubble import HelpBubble
@@ -267,6 +268,7 @@ class LoginScreen(QWidget):
         layout.addSpacing(12)
 
         self.email_input, self.email_error = self._add_field(layout, "Email")
+        self.email_history = email_history.EmailHistory(self.email_input)   # emails that logged in here
         self.password_input, self.password_error = self._add_field(layout, "Password", password=True)
 
         # saves only the refresh token (never the password) - see app/services/session.py
@@ -384,6 +386,8 @@ class LoginScreen(QWidget):
     def _on_success(self, user):
         self._set_loading(False)
         session.start(user, remember=self.remember_me.isChecked())
+        email_history.add(user["email"])
+        self.email_history.reload()
         # first_name is used directly; old accounts without one are greeted by email
         self._show_banner(f"Welcome back, {user['first_name'] or user['email']}!", "success")
         self.logged_in.emit(user)

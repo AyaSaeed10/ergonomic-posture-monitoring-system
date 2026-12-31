@@ -67,7 +67,9 @@ class CameraService(QThread):
         self.mode = mode
 
     def run(self):
-        camera = Camera(self.index, self.rotation)
+        camera = Camera(self.index, self.rotation, cancelled=lambda: not self.running)
+        if camera.error == "cancelled":    # stopped while opening (sign out, another camera): nothing to say
+            return
         if camera.error:
             self.error.emit(camera.error)
             return

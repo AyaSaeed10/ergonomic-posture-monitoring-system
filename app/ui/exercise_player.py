@@ -168,7 +168,7 @@ class ExercisePlayer(QWidget):
 
     # ------------------------------------------------------------ layout
     def _build_ui(self):
-        self.back_button = QPushButton("  All exercises", objectName="TextButton")
+        self.back_button = QPushButton("  All exercises", objectName="BackButton")
         self.back_button.setCursor(Qt.PointingHandCursor)
         self.back_button.setIconSize(QSize(16, 16))
         self.back_button.clicked.connect(self._on_back)
@@ -301,7 +301,7 @@ class ExercisePlayer(QWidget):
 
     def _update_icons(self):
         colors = styles.theme.colors
-        self.back_button.setIcon(styles.load_icon("arrow-left", colors["TEXT"]))
+        self.back_button.setIcon(styles.load_icon("arrow-left", colors["LINK"]))
         self.info_icon.setPixmap(styles.load_icon("info", colors["MUTED"]).pixmap(16, 16))
 
     # ------------------------------------------------------------ called from outside

@@ -46,7 +46,7 @@ class ExercisesScreen(QWidget):
         layout.addWidget(self.library, 1)
 
         # "Back to monitoring" above the panel
-        self.back_button = QPushButton("  Back to monitoring", objectName="TextButton")
+        self.back_button = QPushButton("  Back to monitoring", objectName="BackButton")
         self.back_button.setCursor(Qt.PointingHandCursor)
         self.back_button.setIconSize(QSize(16, 16))
         self.back_button.clicked.connect(self.back_requested.emit)
@@ -60,8 +60,8 @@ class ExercisesScreen(QWidget):
         root.addWidget(panel, 1)
 
     def _update_icons(self):
-        """The arrow on "Back to monitoring", in the theme's text color."""
-        self.back_button.setIcon(styles.load_icon("arrow-left", styles.theme.colors["TEXT"]))
+        """The arrow on "Back to monitoring", in the theme's link color."""
+        self.back_button.setIcon(styles.load_icon("arrow-left", styles.theme.colors["LINK"]))
 
 
 # =====================================================================
