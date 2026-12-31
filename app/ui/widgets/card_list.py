@@ -8,6 +8,7 @@ It is the shared part of ExerciseLibrary and UserList:
     card_list.load()        # read the list (in the background)
 
 Each of them only adds how a card is made (_new_card) and which cards are shown (_refresh).
+filters=None -> no filter buttons and no count (UserList filters with its own tiles).
 """
 
 from PyQt5.QtCore import Qt
@@ -32,13 +33,15 @@ class CardList(QWidget):
 
     # ------------------------------------------------------------ layout
     def _build_ui(self, filters, cards_layout):
-        self.chips = ChoiceChips([("all", "All")] + filters, selected="all")
-        self.chips.changed.connect(lambda _: self._refresh())
-        self.count_label = QLabel("", objectName="Hint")
         self.top_row = QHBoxLayout()
         self.top_row.setSpacing(16)
-        self.top_row.addWidget(self.chips, 1)
-        self.top_row.addWidget(self.count_label)
+        self.chips = self.count_label = None
+        if filters is not None:
+            self.chips = ChoiceChips([("all", "All")] + filters, selected="all")
+            self.chips.changed.connect(lambda _: self._refresh())
+            self.count_label = QLabel("", objectName="Hint")
+            self.top_row.addWidget(self.chips, 1)
+            self.top_row.addWidget(self.count_label)
 
         self.message = LoadMessage()         # while loading / after an error
         self.message.retry.connect(self.load)
@@ -87,4 +90,5 @@ class CardList(QWidget):
         self._refresh()
 
     def _show_count(self, count):
-        self.count_label.setText(f"{count} {self.item_name}{'s' if count != 1 else ''}")
+        if self.count_label:
+            self.count_label.setText(f"{count} {self.item_name}{'s' if count != 1 else ''}")

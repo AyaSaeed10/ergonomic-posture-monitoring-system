@@ -553,7 +553,7 @@ QToolTip {{
 }}
 #ExerciseCard:hover, #UserCard:hover {{ border-color: {c["LINK"]}; }}
 #UserCard[open="true"] {{ border-color: {c["PRIMARY_START"]}; }}
-/* the admins' message above every page (AnnouncementBar) */
+/* the admins' message at the top of the camera page (AnnouncementBar) */
 #AnnouncementBar {{
     background: {c["LINK_HOVER_BG"]};
     border: 1px solid {c["LINK"]};
@@ -561,6 +561,20 @@ QToolTip {{
 }}
 #AnnouncementText {{ background: transparent; font-size: 14px; font-weight: 500; color: {c["TEXT"]}; }}
 #AnnouncementBy {{ background: transparent; font-size: 12px; color: {c["MUTED"]}; }}
+#AnnouncementBar[tone="orange"] {{ background: {c["WARNING_BG"]}; border-color: {c["WARNING"]}; }}
+#AnnouncementBar[tone="red"] {{ background: {c["ERROR_BG"]}; border-color: {c["ERROR"]}; }}
+#AnnouncementDetails {{ background: transparent; font-size: 13px; color: {c["MUTED"]}; }}
+#AnnouncementMore {{ background: transparent; border: none; font-size: 12px; font-weight: 600; color: {c["LINK"]}; padding: 4px 6px; }}
+#AnnouncementMore:hover {{ text-decoration: underline; }}
+/* Admin page: the icon button, the icon menu and the 3 color dots of the announcement */
+#IconPick {{ background: {c["INPUT_BG"]}; border: 1px solid {c["INPUT_BORDER"]}; border-radius: 12px; }}
+#IconPick:hover, #IconPick[active="true"] {{ border-color: {c["LINK"]}; background: {c["LINK_HOVER_BG"]}; }}
+#IconMenu {{ background: {c["POPUP_BG"]}; border: 1px solid {c["GLASS_BORDER"]}; border-radius: 14px; }}
+#ColorDot {{ border: 2px solid transparent; border-radius: 13px; }}
+#ColorDot:checked {{ border-color: {c["TEXT"]}; }}
+#ColorDot {{ background: {c["LINK"]}; }}
+#ColorDot[tone="orange"] {{ background: {c["WARNING"]}; }}
+#ColorDot[tone="red"] {{ background: {c["ERROR"]}; }}
 #AnnouncementClose {{ background: transparent; border: none; border-radius: 8px; }}
 #AnnouncementClose:hover {{ background: {c["LINK_HOVER_BG"]}; }}
 /* one line in the Activity part of the Admin page */
@@ -572,12 +586,14 @@ QToolTip {{
 #LogTime {{ background: transparent; font-size: 12px; color: {c["MUTED"]}; }}
 #LogWho {{ background: transparent; font-size: 13px; font-weight: 600; color: {c["TEXT"]}; }}
 #LogWhat {{ background: transparent; font-size: 13px; color: {c["TEXT"]}; }}
-/* the summary tiles above the users list (Admin page) */
+/* the summary tiles above the users list (Admin page) - a click filters the list */
 #StatTile {{
     background: {c["EX_CARD_BG"]};
     border: 1px solid {c["GLASS_BORDER"]};
     border-radius: 14px;
 }}
+#StatTile:hover {{ border-color: {c["LINK"]}; }}
+#StatTile[active="true"] {{ background: {c["LINK_HOVER_BG"]}; border-color: {c["PRIMARY_START"]}; }}
 #StatValue {{ background: transparent; font-family: "Sora"; font-size: 22px; font-weight: 700; color: {c["TEXT"]}; }}
 #StatLabel {{ background: transparent; font-size: 12px; color: {c["MUTED"]}; }}
 /* the buttons in an open user card: the same as everywhere, only smaller */

@@ -267,7 +267,7 @@ def update_user(uid, id_token, changes):
 # Announcement (Admin page -> a message at the top of the app for everyone)
 # =====================================================================
 def get_announcement():
-    """The announcement: {"text", "updated_by", "updated_at"}, or {} when there is none.
+    """The announcement: {"title", "details", "icon", "color", "updated_by", "updated_at"}, or {} when there is none.
     No login needed - guests see it too."""
     response = requests.get(f"{FIRESTORE_URL}/config/announcement")
     if response.status_code == 404:
@@ -277,17 +277,21 @@ def get_announcement():
     return _read_fields(response.json())
 
 
-def save_announcement(admin_uid, admin_name, id_token, text):
-    """Publish this text for everyone (text "" -> no announcement), and write it in the admin log,
-    in ONE request: both or nothing. Only admins can (Firestore rules)."""
+def save_announcement(admin_uid, admin_name, id_token, announcement):
+    """Publish this announcement for everyone ({"title", "details", "icon", "color"}; {} -> no announcement),
+    and write it in the admin log, in ONE request: both or nothing. Only admins can (Firestore rules)."""
     documents = FIRESTORE_URL.split("/v1/")[1]            # projects/.../documents
+    title = announcement.get("title", "")
+    fields = {"title": title, "details": announcement.get("details", ""),
+              "icon": announcement.get("icon", "megaphone"), "color": announcement.get("color", ""),
+              "updated_by": admin_name}
     writes = [
         {"update": {"name": f"{documents}/config/announcement",
-                    "fields": {"text": _write_value(text), "updated_by": _write_value(admin_name)}},
+                    "fields": {name: _write_value(value) for name, value in fields.items()}},
          # the time is set by Firestore itself, so it is always right
          "updateTransforms": [{"fieldPath": "updated_at", "setToServerValue": "REQUEST_TIME"}]},
-        _log_write(admin_uid, admin_name, "published an announcement" if text else "removed the announcement",
-                   text),
+        _log_write(admin_uid, admin_name, "published an announcement" if title else "emptied the announcement",
+                   title),
     ]
     _commit(writes, id_token)
 

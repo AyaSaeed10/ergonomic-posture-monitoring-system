@@ -24,7 +24,6 @@ from app.services.session import session
 from app.services.settings import load_local, user_settings
 from app.ui import styles
 from app.ui.admin_screen import AdminScreen
-from app.ui.widgets.announcement_bar import AnnouncementBar
 from app.ui.exercise_editor import ExerciseEditor
 from app.ui.exercise_player import ExercisePlayer
 from app.ui.exercises_screen import ExercisesScreen
@@ -127,8 +126,7 @@ class MainWindow(QMainWindow):
         self.admin_screen.exercises_changed.connect(self.on_exercises_changed)
         self.admin_screen.exercise_selected.connect(self.open_exercise_editor)
         self.admin_screen.own_profile_changed.connect(self.on_own_profile_changed)
-        self.announcement_bar = AnnouncementBar()   # the admins' message, above every page
-        self.admin_screen.announcement_changed.connect(self.announcement_bar.load)
+        self.admin_screen.announcement_changed.connect(self.setup_screen.announcement_bar.load)
 
         self.exercise_editor = ExerciseEditor()     # Admin -> a card -> edit this exercise
         self.exercise_editor.back_requested.connect(lambda: self.show_page("admin"))
@@ -164,11 +162,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(20)
         layout.addWidget(self.sidebar)
-        column = QVBoxLayout()                      # [announcement (only when there is one) / the page]
-        column.setSpacing(14)
-        column.addWidget(self.announcement_bar)
-        column.addWidget(self.pages, 1)
-        layout.addLayout(column, 1)
+        layout.addWidget(self.pages, 1)
         return shell
 
     # ------------------------------------------------------------ theme button
@@ -245,7 +239,7 @@ class MainWindow(QMainWindow):
         self.setup_screen.set_guest(guest)
         # refreshed every time the app opens, so it always matches the current user (or guest)
         self.setup_screen.set_greeting("" if guest else session.first_name)
-        self.announcement_bar.load()          # everyone (guests too) sees the admins' message
+        self.setup_screen.announcement_bar.load()   # everyone (guests too) sees the admins' message
         self.sidebar.select_page("monitor")   # -> show_page("monitor") (through the guard)
         self.setup_screen.start_camera()
 

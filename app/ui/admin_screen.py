@@ -83,8 +83,8 @@ class AdminScreen(QWidget):
         for page in self.pages.values():
             self.stack.addWidget(page)
         self.tabs = PageTabs([("exercises", "dumbbell", "Exercises", "Show, hide and edit"),
-                              ("users", "users", "Users", "Accounts and admins"),
-                              ("announcement", "megaphone", "Announcement", "A message for everyone"),
+                              ("users", "users", "Users", "Manage accounts"),
+                              ("announcement", "megaphone", "Announcement", "Message to all"),
                               ("activity", "history", "Activity", "Who changed what")], selected="exercises")
         self.tabs.changed.connect(self._on_tab_changed)
         self.content = QWidget()

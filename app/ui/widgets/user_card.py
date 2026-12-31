@@ -3,30 +3,26 @@ UserCard - one user in the Users part of the Admin page. A click opens it, so th
 
     (photo)  Dana Levi                          Joined 12 Nov 2026  [User]  v
              dana@example.com
-    [First name]  [Last name]                                [ User | Admin ]
-    [Delete picture] [Reset password] [Block user] [Delete account]   [Cancel]  [Save]
+    First name [Dana]   Last name [Levi]                     [ User | Admin ]
+    [Delete picture] [Block user] [Delete account]                    [Cancel]  [Save]
 
 - Name, role and picture are saved together, by Save. The role switch asks "Are you sure?" before it moves.
 - Block and Delete ask too, and then work right away.
-- Reset password asks, then Firebase emails the user a link to choose a new password
-  (for a user who can't log in; the admin never sees or sets the password).
 - Admins can't change their own role, or block or delete themselves here (the Firestore rules refuse it too).
 """
 
 from datetime import datetime
 
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from app.services import admin_log
-from app.services.auth_service import send_password_reset_email
 from app.services.background_task import BackgroundTask
 from app.services.database_service import delete_user, update_user
 from app.services.session import session
 from app.ui.widgets.avatar import Avatar
 from app.ui.widgets.chevron import Chevron
 from app.ui.widgets.confirm_overlay import ConfirmOverlay
-from app.ui.widgets.floating_field import FloatingField
 from app.ui.widgets.section import show_banner
 from app.ui.widgets.two_way_switch import TwoWaySwitch
 
@@ -36,7 +32,6 @@ class UserCard(QFrame):
     close_requested = pyqtSignal()       # Cancel, or saved
     changed = pyqtSignal(object, str)    # this card + a message: the user was changed in Firestore
     deleted = pyqtSignal(object)         # this card: the user was deleted from Firestore
-    notice = pyqtSignal(str)             # a message for the list, nothing in Firestore changed
 
     def __init__(self, user):
         super().__init__(objectName="UserCard")
@@ -102,23 +97,24 @@ class UserCard(QFrame):
         self.banner = QLabel(objectName="Banner", wordWrap=True)      # errors
         layout.addWidget(self.banner)
 
-        self.first_name_input = FloatingField("First name")
-        self.last_name_input = FloatingField("Last name")
+        self.first_name_input = QLineEdit()
+        self.last_name_input = QLineEdit()
         self.role_switch = TwoWaySwitch("User", "Admin")
-        self.role_switch.setFixedSize(180, 46)
+        self.role_switch.setFixedSize(180, 44)                  # as high as the fields
         self.role_switch.toggled.connect(self._on_edited)
         self.role_switch.clicked.connect(self._on_role_clicked)
         fields = QHBoxLayout()
         fields.setSpacing(12)
-        for field in (self.first_name_input, self.last_name_input):
+        for label, field in (("First name", self.first_name_input), ("Last name", self.last_name_input)):
             field.textChanged.connect(lambda _, f=field: (self._set_invalid(f, False), self._on_edited()))
             field.returnPressed.connect(self._on_enter)
+            fields.addWidget(QLabel(label, objectName="FieldLabel"))   # the title next to its box
             fields.addWidget(field, 1)
+            fields.addSpacing(8)
         fields.addWidget(self.role_switch)
         layout.addLayout(fields)
 
         self.photo_button = self._new_button("Delete picture", "SecondaryButton", self._on_delete_photo)
-        self.reset_button = self._new_button("Reset password", "SecondaryButton", self._on_reset_password)
         self.block_button = self._new_button("", "BlockButton", self._on_block)
         self.delete_button = self._new_button("Delete account", "DangerButton", self._on_delete)
         self.cancel_button = self._new_button("Cancel", "TextButton", lambda: (self.discard(), self.close_requested.emit()))
@@ -126,7 +122,7 @@ class UserCard(QFrame):
         self.save_button.setMinimumWidth(110)
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
-        for button in (self.photo_button, self.reset_button, self.block_button, self.delete_button):
+        for button in (self.photo_button, self.block_button, self.delete_button):
             buttons.addWidget(button)
         buttons.addStretch()
         buttons.addWidget(self.cancel_button)
@@ -303,20 +299,6 @@ class UserCard(QFrame):
         self.blocked_tag.setVisible(blocked)
         self._show_block_button()            # the other changes stay in the fields until Save
         self.changed.emit(self, f"{self.name} was {'blocked' if blocked else 'unblocked'}.")
-
-    def _on_reset_password(self):
-        ConfirmOverlay.ask(
-            self, f"Send {self.name} a password reset email?",
-            f"{self.email} will get a link to choose a new password. "
-            "The current password keeps working until it is changed.",
-            "Send email", confirm_style="PrimaryButton",
-            on_confirm=lambda _: self._run(self.reset_button, "Sending…",
-                                           lambda uid, token: send_password_reset_email(self.email),
-                                           self._on_reset_sent))
-
-    def _on_reset_sent(self):
-        admin_log.record("sent a password reset email to", f"{self.name} ({self.email})")
-        self.notice.emit(f"We sent a password reset link to {self.email}.")
 
     def _on_delete(self):
         ConfirmOverlay.ask(

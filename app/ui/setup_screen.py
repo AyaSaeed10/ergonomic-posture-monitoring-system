@@ -4,6 +4,7 @@ Setup screen - FRONTEND (camera setup; home screen after login).
 Ready state: live camera (with a camera dropdown) on the left and the setup
 checklist on the right, with the Start Monitoring button.
 The "Exercises" button (top right, always there) opens the exercises.
+The admins' announcement (if there is one) is shown at the top of this page only.
 
 Run this screen alone (from the project root):
     python -m app.ui.setup_screen
@@ -20,6 +21,7 @@ from shared.pose import draw_skeleton
 from shared import target_pose
 from shared.setup_checks import check
 from app.ui import styles
+from app.ui.widgets.announcement_bar import AnnouncementBar
 from app.ui.widgets.dropdown import Dropdown
 from app.ui.widgets.glow_background import GlowBackground
 
@@ -110,6 +112,8 @@ class SetupScreen(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
+        self.announcement_bar = AnnouncementBar()   # main.py loads it when the app opens
+        root.addWidget(self.announcement_bar, 0, Qt.AlignLeft)
         root.addLayout(header)
         root.addLayout(panels, 1)
 
