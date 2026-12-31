@@ -1,7 +1,7 @@
 """
 AnnouncementBar - the admins' message, at the top of the app for everyone (guests too):
 
-    [megaphone]  New neck exercises were added - try them today!      Marwan · 30 Dec   [x]
+    [megaphone]  New neck exercises were added - try them today!      Dana Levi · 30 Dec   [x]
 
     bar = AnnouncementBar()
     bar.load()          # read config/announcement from Firestore (in the background)
@@ -107,7 +107,7 @@ if __name__ == "__main__":
     bar = AnnouncementBar()
     bar.settings.remove(DISMISSED_KEY)
     bar.show_announcement({"text": "New neck exercises were added - try them today!",
-                           "updated_by": "Marwan Zayyad", "updated_at": "2026-12-30T17:05:00Z"})
+                           "updated_by": "Dana Levi", "updated_at": "2026-12-30T17:05:00Z"})
     toggle = QPushButton("Switch theme", objectName="SecondaryButton")
     toggle.clicked.connect(styles.theme.toggle)
     layout = QVBoxLayout(window)

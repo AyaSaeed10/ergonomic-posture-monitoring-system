@@ -13,13 +13,13 @@ INFO_WIDTH = 230   # width of the left column (title + description)
 BUTTON_WIDTH = 190  # width of a section's main button
 
 
-def add_divider(layout):
-    """A thin line between two sections (#Divider in styles.py)."""
-    layout.addSpacing(26)
+def add_divider(layout, gap=26):
+    """A thin line between two sections (#Divider in styles.py), with `gap` pixels above and below."""
+    layout.addSpacing(gap)
     line = QFrame(objectName="Divider")
     line.setFixedHeight(1)
     layout.addWidget(line)
-    layout.addSpacing(26)
+    layout.addSpacing(gap)
 
 
 def new_section(title, description):

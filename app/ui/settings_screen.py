@@ -10,8 +10,8 @@ Settings screen - how ErgoMon behaves: appearance, alerts, break reminders and m
   Reset to defaults: shows the defaults on the page (they are saved only with Save).
 - Appearance is shown right away when clicked (a preview); Discard brings the saved theme back.
 - has_unsaved_changes() / discard(): the main window asks "Save your changes?" before leaving.
-- Monitoring belongs to THIS computer: saved on it right away (QSettings), never in
-  Firestore, and not part of Save / Reset - its note says so. Save is the last thing on the page.
+- Monitoring (under the buttons) belongs to THIS computer: saved on it right away
+  (QSettings), never in Firestore, and not part of Save / Reset.
 Used so far: the theme and "Show the skeleton". The others wait for the monitoring part.
 
 Run this screen alone (from the project root):
@@ -36,6 +36,7 @@ from app.ui.widgets.glow_background import GlowBackground
 from app.ui.widgets.section import add_divider, new_section, right_aligned, show_banner
 
 LABEL_WIDTH = 90      # width of the small labels in front of chips ("Alert after", "Every")
+SECTION_GAP = 16      # space above and below the line between two sections (so all fits in the window)
 TIME_FORMAT = "HH:mm"  # how the Auto times are shown and saved, e.g. "20:00"
 
 
@@ -73,12 +74,13 @@ class SettingsScreen(QWidget):
                               |  Every         [30 min] [45 min] [60 min]
                               |  [x] Suggest an exercise with each break
             ───────────────────────────────────────────
+            ───────────────────────────────────────────
+                              (message)  [Reset to defaults] [Save]
+            ───────────────────────────────────────────
+            (Saved right away, on this computer only)      <- glowing note
             Monitoring        |  [ ] Start monitoring when the app opens
             (this computer)   |  [ ] Minimize to the tray instead of closing
                               |  [x] Show the skeleton on the video
-                              |  [ Saved right away, on this computer only (not with Save)... ]
-            ───────────────────────────────────────────
-                              (message)  [Reset to defaults] [Save]
         """
         card = QFrame(objectName="GlassPanel")
         card.setMaximumWidth(860)
@@ -89,7 +91,7 @@ class SettingsScreen(QWidget):
         card_layout.addWidget(QLabel("Settings", objectName="Title"))
         card_layout.addWidget(QLabel("Choose how ErgoMon alerts you and how monitoring works.",
                                      objectName="Subtitle"))
-        card_layout.addSpacing(26)                       # gap between the title and the scrolling part
+        card_layout.addSpacing(18)                       # gap between the title and the scrolling part
 
         # the sections scroll; the title above stays in place
         page = QWidget(objectName="SettingsPage")
@@ -97,10 +99,10 @@ class SettingsScreen(QWidget):
         layout.setContentsMargins(0, 0, 14, 0)           # room for the scroll bar
         layout.setSpacing(0)
         sections = (self._build_appearance_section, self._build_alerts_section,
-                    self._build_breaks_section, self._build_monitoring_section, self._build_reset_row)
+                    self._build_breaks_section, self._build_reset_row, self._build_monitoring_section)
         for number, build in enumerate(sections):
             if number:                                   # a line between sections, not above the first
-                add_divider(layout)
+                add_divider(layout, SECTION_GAP)
             layout.addLayout(build())
         layout.addStretch()
 
@@ -206,10 +208,14 @@ class SettingsScreen(QWidget):
         }
         for box in self.local_boxes.values():
             content.addWidget(box)
-        content.addWidget(QLabel(
-            "Saved right away, on this computer only - not with Save, and Reset to defaults does not "
-            "change them. Each computer can have its own choice.", objectName="LocalNote", wordWrap=True))
-        return section
+        # a glowing note above the section: these are not saved with Save
+        note = QLabel("Saved right away, on this computer only", objectName="LocalNote")
+        styles.add_glow(note)
+        column = QVBoxLayout()
+        column.setSpacing(12)
+        column.addWidget(note, 0, Qt.AlignLeft)
+        column.addLayout(section)
+        return column
 
     def _build_reset_row(self):
         """(message)

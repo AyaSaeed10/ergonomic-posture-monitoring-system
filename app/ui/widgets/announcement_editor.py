@@ -3,7 +3,7 @@ AnnouncementEditor - the Announcement part of the Admin page: one short message 
 
     A short message at the top of the app, for everyone (guests too).
     [ New neck exercises were added - try them today!                         ]
-    Shown now: "..." - Marwan Zayyad, 30 Dec 19:05          (or: No announcement is shown now.)
+    Shown now: "..." - Dana Levi, 30 Dec 19:05          (or: No announcement is shown now.)
                                                        [Remove]  [Publish]
 
     editor.load()        # read the announcement now shown (in the background)

@@ -211,10 +211,10 @@ QMainWindow, QStackedWidget, #Root {{ background: transparent; }}
 #FieldError {{ font-size: 12px; font-weight: 500; color: {c["ERROR"]}; }}
 #Hint {{ font-size: 13px; color: {c["MUTED"]}; }}
 #FieldHint {{ font-size: 12px; color: {c["MUTED"]}; }}
-#LocalNote {{                                  /* Settings: the note under Monitoring, in a box */
-    font-size: 12px; color: {c["MUTED"]};
-    background: {c["INPUT_BG"]}; border: 1px solid {c["INPUT_BORDER"]};
-    border-radius: 10px; padding: 8px 12px;
+#LocalNote {{                                  /* Settings: the glowing note above Monitoring */
+    font-size: 12px; font-weight: 600; color: {c["LINK"]};
+    background: {c["LINK_HOVER_BG"]}; border: 1px solid {c["LINK"]};
+    border-radius: 12px; padding: 5px 12px;
 }}
 
 QLineEdit {{
@@ -480,6 +480,14 @@ QToolTip {{
     border: 1px solid {c["GLASS_BORDER"]};
     border-radius: 26px;
 }}
+/* the zoom slider of the photo cropper */
+#ZoomSlider::groove:horizontal {{ height: 4px; background: {c["BORDER"]}; border-radius: 2px; }}
+#ZoomSlider::sub-page:horizontal {{ background: {c["LINK"]}; border-radius: 2px; }}
+#ZoomSlider::handle:horizontal {{
+    background: {c["LINK"]};
+    width: 16px; height: 16px; margin: -6px 0;
+    border-radius: 8px;
+}}
 
 /* ---------- help screen ---------- */
 #HelpNavButton {{
@@ -736,6 +744,21 @@ def add_glass_shadow(widget):
     theme.changed.connect(update_color)
     # the widget is deleted (its shadow too) -> stop updating the shadow's color
     widget.destroyed.connect(lambda: theme.changed.disconnect(update_color)) # new theme -> new shadow color
+
+
+def add_glow(widget):
+    """A soft glow around a small widget, in the current theme's LINK color (e.g. #LocalNote)."""
+    glow = QGraphicsDropShadowEffect(blurRadius=22, xOffset=0, yOffset=0)
+
+    def update_color(_theme_name=None):
+        color = QColor(theme.colors["LINK"])
+        color.setAlpha(150)
+        glow.setColor(color)
+
+    update_color()
+    widget.setGraphicsEffect(glow)
+    theme.changed.connect(update_color)
+    widget.destroyed.connect(lambda: theme.changed.disconnect(update_color))
 
 
 # ======================================================================

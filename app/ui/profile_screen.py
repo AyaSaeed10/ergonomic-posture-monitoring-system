@@ -2,7 +2,7 @@
 Profile screen - FRONTEND.
 
 Shows the logged-in user's details and lets them:
-  - add / remove a profile photo     (Firestore, as Bytes)
+  - add / remove a profile photo     (Firestore, as Bytes; the user crops it first)
   - change their first / last name   (Firestore)
   - change their password            (Authentication)
   - delete their account             (Firestore first, then Authentication)
@@ -35,6 +35,7 @@ from app.ui.widgets.confirm_overlay import ConfirmOverlay
 from app.ui.widgets.floating_field import FloatingField
 from app.ui.widgets.glow_background import GlowBackground
 from app.ui.widgets.photo import image_to_base64
+from app.ui.widgets.photo_cropper import PhotoCropper
 from app.ui.widgets.section import add_divider, new_section, right_aligned, show_banner
 
 MAX_FILE_MB = 10                    # bigger files are refused
@@ -267,7 +268,9 @@ class ProfileScreen(QWidget):
         if image.isNull():
             self._show_photo_message("This file is not a valid image.", "error")
             return
+        PhotoCropper.ask(self, image, on_save=self._upload_photo)   # the user chooses the part to keep
 
+    def _upload_photo(self, image):
         photo_base64 = image_to_base64(image)
         uid, token = session.uid, session.id_token
         self._run(self.change_photo_button, "Uploading...",

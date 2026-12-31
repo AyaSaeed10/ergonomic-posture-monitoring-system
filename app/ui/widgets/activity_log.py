@@ -2,8 +2,8 @@
 ActivityLog - the Activity part of the Admin page: who changed what, newest first.
 
     The last 100 changes made on the Admin page.                         [Refresh]
-    30 Dec 19:05   Marwan Zayyad   blocked  Noa Cohen (noa@example.com)
-    30 Dec 18:40   Aya Saeed       edited the exercise (steps)  Bend your head forward
+    30 Dec 19:05   Dana Levi       blocked  Noa Cohen (noa@example.com)
+    30 Dec 18:40   Omer Katz       edited the exercise (steps)  Bend your head forward
 
     log.load()       # read the lines from Firestore (in the background) - only admins can
 
